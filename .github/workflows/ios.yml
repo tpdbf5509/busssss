@@ -31,6 +31,10 @@ env:
 
 jobs:
   simulator:
+    # ipa가 초안 릴리스를 먼저 만들어야 화면을 올릴 수 있다.
+    needs: ipa
+    permissions:
+      contents: write
     # Capacitor 9는 Xcode 26 이상(설치 안내 문서는 27)이 필요하다.
     runs-on: xcode-27
     timeout-minutes: 40
@@ -64,16 +68,24 @@ jobs:
           xcrun simctl launch "$UDID" kr.busstop.jeonju
           sleep 20
           xcrun simctl io "$UDID" screenshot home.png
-          # 켜진 뒤 바로 꺼졌으면 실패로 본다.
-          xcrun simctl spawn "$UDID" launchctl list | grep kr.busstop.jeonju
+          # 켜진 뒤 바로 꺼졌으면 실패로 본다. 시뮬레이터 앱은 이 Mac의 프로세스로 돈다.
+          # (simctl spawn launchctl list는 끝나지 않고 멈춘 적이 있어 쓰지 않는다)
+          pgrep -fl 'App.app/App'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-home
           path: home.png
           if-no-files-found: ignore
+      - name: 초안 릴리스에 화면 올리기
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ios-build home.png --clobber --repo "$GITHUB_REPOSITORY"
 
   ipa:
+    permissions:
+      contents: write
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -99,3 +111,13 @@ jobs:
           name: ios-ipa
           path: busstop.ipa
           if-no-files-found: error
+      # 초안 릴리스는 저장소에 쓰기 권한이 있는 사람만 볼 수 있다. 태그도 만들지 않는다.
+      - name: 초안 릴리스에 IPA 올리기
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-build --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create ios-build --draft --repo "$GITHUB_REPOSITORY" \
+              --title '아이폰 앱 확인용 빌드' --notes '서명 없는 확인용 빌드입니다. 버스 정보 연결 값이 없을 수 있습니다.'
+          gh release upload ios-build busstop.ipa --clobber --repo "$GITHUB_REPOSITORY"
