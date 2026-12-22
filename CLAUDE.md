@@ -39,7 +39,7 @@ src/
   services/            arrivalService(캐시·검증), routeService, directRouteService(길찾기 직행 경로), stationService, alertMonitorService(하차 알림 20초 감시·기록), timetableService(ITS 시간표 노선당 하루 한 번 저장)
   api/                 tago.ts, jeonju.ts, jeonjuBis.ts → 모두 Supabase 프록시 경유
   lib/                 formatArrival, reliability, stopPosition, arrivalPlausibility, heroArrival(히어로 상태·히어로 고르기), commute(출근·퇴근 시간대), serviceSchedule·heroSchedule(운행 전·종료·다음 출발 문구), appSettings(큰 글씨·색약·시간대), dropoffAlert(하차 알림 판정·탄 차량 고정) 등 순수 로직
-  store/               AppContext + appReducer(즐겨찾기 고정 포함) + localStorage 저장
+  store/               AppProvider + appContext(useApp) + appReducer(즐겨찾기 고정 포함) + localStorage 저장
 scripts/contrast-check.mjs   DESIGN.md 4장 색 대비 계산, 값은 src/index.css의 색 변수에서 읽음 (node scripts/contrast-check.mjs --md)
 ios/                   아이폰 앱 프로젝트(Capacitor). 화면 파일(App/App/public)은 ios:sync가 넣고 저장소에는 올리지 않음
 capacitor.config.ts    앱 이름·앱 ID·웹 빌드 폴더
@@ -136,6 +136,7 @@ public/                manifest.json, sw.js, icons/
 - 앱인지 웹인지는 `Capacitor.isNativePlatform()`으로 가립니다. 앱에서는 서비스워커를 등록하지 않고, 즐겨찾기 "홈 화면 바로가기" 버튼을 숨기고, `html.ios-standalone`을 붙여 홈 화면 앱과 같은 아래쪽 여백을 씁니다.
 - 앱에서는 `theme-color`가 통하지 않습니다. 상태바 글자색은 `applyAppearance`가 `SystemBars`로 맞춥니다.
 - 앱 안의 웹 화면에는 `Notification`과 `navigator.vibrate`가 없습니다. 하차 알림의 시스템 알림과 진동은 앱에서 아직 동작하지 않습니다(앱 안 알람 화면과 소리는 웹 코드 그대로).
+- Mac은 파일 이름의 대소문자를 구분하지 않습니다. 대소문자만 다른 파일을 만들면 아이폰 앱 빌드가 실패합니다.
 - 앱의 저장소(localStorage)는 웹과 따로입니다. 웹에서 저장한 즐겨찾기는 앱으로 넘어오지 않습니다.
 - 앱 ID `kr.busstop.jeonju`는 스토어에 올린 뒤에는 바꿀 수 없습니다.
 

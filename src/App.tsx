@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppProvider } from "@/store/AppContext";
+import { AppProvider } from "@/store/AppProvider";
 import { useApp } from "@/store/appContext";
 import { StorageErrorBanner } from "@/components/StorageErrorBanner";
 import { BottomNav, type TabId } from "@/components/BottomNav";
