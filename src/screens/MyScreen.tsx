@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import {
   ChevronRight,
   MoreHorizontal,
@@ -320,13 +321,17 @@ export function MyScreen() {
                         {/* 세 버튼은 아이콘 16px + 안쪽 6px = 28px이고, ::before로
                             사방 8px씩 넓혀 누르는 영역 44px. 동작 아이콘이라
                             faint(비활성 표시)가 아니라 muted다. */}
-                        <button
-                          onClick={() => setShortcutFavorite(fav)}
-                          className="relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full transition-colors before:content-[''] before:absolute before:-inset-2"
-                          aria-label="홈 화면 바로가기 추가"
-                        >
-                          <Smartphone className="w-4 h-4" aria-hidden="true" />
-                        </button>
+                        {/* 바로가기는 Safari의 "홈 화면에 추가"로 만드는 웹 전용 기능이라
+                            휴대폰 앱(Capacitor)에서는 할 수 없어 버튼을 숨긴다. */}
+                        {!Capacitor.isNativePlatform() && (
+                          <button
+                            onClick={() => setShortcutFavorite(fav)}
+                            className="relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full transition-colors before:content-[''] before:absolute before:-inset-2"
+                            aria-label="홈 화면 바로가기 추가"
+                          >
+                            <Smartphone className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        )}
                         <button
                           onClick={() => startEdit(fav.id, fav.label)}
                           aria-label="이름 바꾸기"

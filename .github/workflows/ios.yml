@@ -1,0 +1,66 @@
+name: iOS 앱 빌드 확인
+
+# 아이폰 앱이 빌드되고 시뮬레이터에서 켜지는지 확인한다. 서명이 없어 실제 아이폰에는
+# 설치할 수 없는 빌드다.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    # Capacitor 9는 Xcode 26 이상(설치 안내 문서는 27)이 필요하다.
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      # 저장소 변수가 없으면 임시 값으로 빌드한다. 화면은 뜨지만 버스 정보는 비어 있다.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'placeholder' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: 시뮬레이터용 빌드
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: 시뮬레이터에서 켜고 화면 저장
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']
+          print(next(d['udid'] for group in devices.values() for d in group if d['name'].startswith('iPhone')))")
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$UDID" kr.busstop.jeonju
+          sleep 20
+          xcrun simctl io "$UDID" screenshot home.png
+          # 켜진 뒤 바로 꺼졌으면 실패로 본다.
+          xcrun simctl spawn "$UDID" launchctl list | grep kr.busstop.jeonju
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-home
+          path: home.png
+          if-no-files-found: ignore
