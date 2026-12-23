@@ -550,6 +550,11 @@ export function MyScreen() {
             <SettingToggle
               icon={Volume2}
               label="음성 안내"
+              hint={
+                settings.voiceGuide
+                  ? "하차 알림이 울릴 때 소리 내어 읽어 줘요"
+                  : undefined
+              }
               checked={settings.voiceGuide}
               onChange={(v) => {
                 if (v) {
@@ -564,11 +569,6 @@ export function MyScreen() {
                 showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
               }}
             />
-            {settings.voiceGuide && (
-              <p className="px-4 pb-3 text-caption text-muted">
-                하차 알림이 울릴 때 내용을 소리 내어 읽어 줘요. 기기가 무음이면 들리지 않을 수 있어요.
-              </p>
-            )}
 
             <SettingRow
               icon={MoreHorizontal}
@@ -809,35 +809,24 @@ function SettingToggle({
   label,
   checked,
   onChange,
-  disabled,
-  note,
+  hint,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
-  /** 아직 동작하지 않는 기능을 조작 가능한 것처럼 보이지 않게 잠글 때 */
-  disabled?: boolean;
-  /** "준비 중"처럼 상태를 알려주는 짧은 문구 */
-  note?: string;
+  /** 이름 아래에 붙는 짧은 설명. 같은 행 안에 둬서 카드의 구분선이 둘 사이를 가르지 않는다. */
+  hint?: string;
 }) {
   return (
-    /* SettingRow와 같은 행(최소 64px, 선은 카드의 divide-y). 잠긴 행은
-       아이콘과 이름을 faint(비활성)로 내리고, "준비 중" 같은 상태 문구는
-       정보라 muted로 둔다. */
+    /* SettingRow와 같은 행(최소 64px, 선은 카드의 divide-y). */
     <div className="w-full min-h-16 flex items-center gap-3 px-4 py-3">
-      <Icon className={`w-4.5 h-4.5 shrink-0 ${disabled ? "text-faint" : "text-muted"}`} />
-      <span
-        className={`flex-1 text-left text-body ${
-          disabled ? "text-faint" : "text-ink"
-        }`}
-      >
-        {label}
-      </span>
-      {note && <span className="text-caption text-muted">{note}</span>}
-      <div className={disabled ? "opacity-40 pointer-events-none" : undefined}>
-        <Toggle checked={checked} onChange={onChange} label={label} />
+      <Icon className="w-4.5 h-4.5 shrink-0 text-muted" />
+      <div className="flex-1 min-w-0 text-left">
+        <div className="text-body text-ink">{label}</div>
+        {hint && <p className="mt-0.5 text-caption text-muted">{hint}</p>}
       </div>
+      <Toggle checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }
