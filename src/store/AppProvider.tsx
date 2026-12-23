@@ -27,9 +27,9 @@ function loadStored<T>(key: string, fallback: T[], label: string): { data: T[]; 
     if (raw === null) return { data: fallback, failed: false }; // 저장된 적 없음 = 정상
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return { data: parsed as T[], failed: false };
-    console.warn(`[AppContext] ${label} 형식이 올바르지 않습니다.`);
+    console.warn(`[AppProvider] ${label} 형식이 올바르지 않습니다.`);
   } catch (err) {
-    console.warn(`[AppContext] ${label} 로드 실패:`, err);
+    console.warn(`[AppProvider] ${label} 로드 실패:`, err);
   }
   return { data: fallback, failed: true };
 }
@@ -83,7 +83,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(state.favorites));
     } catch (err) {
-      console.warn("[AppContext] 즐겨찾기 저장 실패:", err);
+      console.warn("[AppProvider] 즐겨찾기 저장 실패:", err);
       notifySaveFailure();
     }
   }, [state.favorites]);
@@ -93,7 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(state.alerts));
     } catch (err) {
-      console.warn("[AppContext] 알림 설정 저장 실패:", err);
+      console.warn("[AppProvider] 알림 설정 저장 실패:", err);
       notifySaveFailure();
     }
   }, [state.alerts]);
@@ -106,7 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch (err) {
       // 다시 쌓이면 그만인 기록이라 토스트로 사용자를 방해하지 않는다.
-      console.warn("[AppContext] 최근 본 노선 저장 실패:", err);
+      console.warn("[AppProvider] 최근 본 노선 저장 실패:", err);
     }
   }, [state.recentRoutes]);
 
