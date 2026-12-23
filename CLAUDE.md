@@ -105,7 +105,7 @@ public/                manifest.json, sw.js, icons/
 - 숨겨 둔 화면(`CardScreen`, `RegionModal`, `AuthScreen`)은 옛 원시 색(`slate-*` 등)을 아직 쓴다. 다크 모드(7단계)에서 바꾸지 않았다 — 되살릴 때 색 이름으로 바꿔야 한다.
 - 지역 설정: "개발 중" 안내만 표시
 - 길찾기: 직행만 계산합니다(갈아타는 경로 없음). 출발지는 정류장 이름이나 "현재 위치에서 출발"(근처 500m 안 정류장 5개까지, 직선거리)입니다. 걷는 시간은 없습니다. 상세는 5-1장 "길찾기"
-- 하차 알림: 앱이 열려 있을 때만 동작 (진동 + 탭 안 알림). 백그라운드 푸시 없음
+- 하차 알림: 앱이 열려 있을 때만 동작 (진동 + 탭 안 알림, 아이폰 앱에서는 기기 진동 + 시스템 알림 배너). 백그라운드 푸시 없음
 
 이 항목들은 사용자가 요청하기 전에 켜거나 고치지 않습니다.
 
@@ -136,7 +136,7 @@ public/                manifest.json, sw.js, icons/
 - 웹 코드를 그대로 앱에 넣습니다. 화면은 `src/`에서만 고치고, `ios/`에는 앱 설정(권한 문구, 아이콘, 시작 화면)만 둡니다. 웹(Vercel) 배포는 그대로 유지합니다.
 - 앱인지 웹인지는 `Capacitor.isNativePlatform()`으로 가립니다. 앱에서는 서비스워커를 등록하지 않고, 즐겨찾기 "홈 화면 바로가기" 버튼을 숨기고, `html.ios-standalone`을 붙여 홈 화면 앱과 같은 아래쪽 여백을 씁니다.
 - 앱에서는 `theme-color`가 통하지 않습니다. 상태바 글자색은 `applyAppearance`가 `SystemBars`로 맞춥니다.
-- 앱 안의 웹 화면에는 `Notification`과 `navigator.vibrate`가 없습니다. 하차 알림의 시스템 알림과 진동은 앱에서 아직 동작하지 않습니다(앱 안 알람 화면과 소리는 웹 코드 그대로).
+- 앱 안의 웹 화면에는 `Notification`과 `navigator.vibrate`가 없습니다. 그래서 `lib/nativeBridge.ts`가 앱에서만 아이폰 기본 기능으로 대신합니다: 진동은 `@capacitor/haptics`(패턴을 한 번씩 풀어서), 알림은 `@capacitor/local-notifications`(앞에 떠 있어도 배너가 뜨게 `foreground: true`). 웹에서는 이 함수들이 아무것도 안 하고 `false`를 돌려줘 예전 웹 방식으로 이어집니다. 알림 권한 상태는 앱에서 비동기로만 알 수 있어 화면(마이·알림)이 처음에 "default"로 그리고 실제 값으로 바꿉니다(`initialNotificationPermission`, `currentNotificationPermission`). 플러그인을 더하면 `npm run ios:sync`가 `ios/App/CapApp-SPM/Package.swift`를 고치므로 그 변경도 함께 올립니다. 하차 알림 감시는 JS가 도는 동안만 일하므로 앱을 닫거나 오래 백그라운드에 두면 울리지 않습니다.
 - Mac은 파일 이름의 대소문자를 구분하지 않습니다. 대소문자만 다른 파일을 만들면 아이폰 앱 빌드가 실패합니다.
 - 앱의 저장소(localStorage)는 웹과 따로입니다. 웹에서 저장한 즐겨찾기는 앱으로 넘어오지 않습니다.
 - 앱 ID `kr.busstop.jeonju`는 스토어에 올린 뒤에는 바꿀 수 없습니다.

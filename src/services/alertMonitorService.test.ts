@@ -284,3 +284,71 @@ describe("음성 안내", () => {
     expect(cancel).toHaveBeenCalled();
   });
 });
+
+describe("아이폰 앱: 진동과 시스템 알림", () => {
+  const vibrateNative = vi.fn();
+  const notifyNative = vi.fn();
+  const vibrateWeb = vi.fn();
+
+  beforeEach(() => {
+    vi.resetModules();
+    vibrateNative.mockReset().mockResolvedValue(true);
+    notifyNative.mockReset().mockResolvedValue(true);
+    vibrateWeb.mockReset();
+  });
+
+  /** 앱(native=true) 또는 웹으로 서비스를 새로 불러온다. */
+  async function load(native: boolean) {
+    vi.doMock("@/lib/nativeBridge", () => ({
+      isNativeApp: () => native,
+      nativeVibrate: (...a: unknown[]) => vibrateNative(...a),
+      nativeNotify: (...a: unknown[]) => notifyNative(...a),
+      nativeNotificationPermission: async () => (native ? "granted" : null),
+      requestNativeNotificationPermission: async () => (native ? true : null),
+    }));
+    vi.stubGlobal("navigator", { vibrate: vibrateWeb });
+    return import("@/services/alertMonitorService");
+  }
+
+  it("앱에서는 기기 햅틱과 시스템 알림을 쓰고 웹 진동은 부르지 않는다", async () => {
+    const svc = await load(true);
+    fetchBusLocations.mockResolvedValue([bus("5668", 6)]);
+    vi.setSystemTime(T0 + MIN);
+    await svc.checkDropoffAlerts([alert()]);
+    expect(vibrateNative).toHaveBeenCalledTimes(1);
+    expect(notifyNative).toHaveBeenCalledWith("하차 알람", expect.stringContaining("전북대 하차까지 약 2정거장"));
+    expect(vibrateWeb).not.toHaveBeenCalled();
+  });
+
+  it("진동을 끈 알림은 앱에서도 진동하지 않는다", async () => {
+    const svc = await load(true);
+    fetchBusLocations.mockResolvedValue([bus("5668", 6)]);
+    vi.setSystemTime(T0 + MIN);
+    await svc.checkDropoffAlerts([alert({ vibrate: false })]);
+    expect(vibrateNative).not.toHaveBeenCalled();
+    expect(notifyNative).toHaveBeenCalledTimes(1);
+  });
+
+  it("웹에서는 예전처럼 navigator.vibrate를 쓰고 앱 기능은 부르지 않는다", async () => {
+    const svc = await load(false);
+    fetchBusLocations.mockResolvedValue([bus("5668", 6)]);
+    vi.setSystemTime(T0 + MIN);
+    await svc.checkDropoffAlerts([alert()]);
+    expect(vibrateWeb).toHaveBeenCalledTimes(1);
+    expect(vibrateNative).not.toHaveBeenCalled();
+    expect(notifyNative).not.toHaveBeenCalled();
+  });
+
+  it("앱의 알림 권한은 앱 값으로 읽고, 화면 첫 값은 거부됨으로 깜빡이지 않는다", async () => {
+    const svc = await load(true);
+    expect(svc.initialNotificationPermission()).toBe("default");
+    expect(await svc.currentNotificationPermission()).toBe("granted");
+    expect(await svc.requestNotificationPermission()).toBe(true);
+    expect(svc.permissionHelpWhere()).toContain("설정 앱");
+  });
+
+  it("웹에서는 브라우저 안내 문구를 쓴다", async () => {
+    const svc = await load(false);
+    expect(svc.permissionHelpWhere()).toContain("브라우저");
+  });
+});

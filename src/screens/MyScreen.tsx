@@ -29,7 +29,12 @@ import type { Route } from "@/types/route";
 import { AddShortcutSheet } from "@/components/AddShortcutSheet";
 import { Toggle, TAB_TITLE_CLASS } from "@/components/ui";
 import { showToast } from "@/lib/toastStore";
-import { requestNotificationPermission } from "@/services/alertMonitorService";
+import {
+  currentNotificationPermission,
+  initialNotificationPermission,
+  permissionHelpWhere,
+  requestNotificationPermission,
+} from "@/services/alertMonitorService";
 import { speak, stopSpeaking } from "@/lib/voiceGuide";
 import { supabase } from "@/lib/supabaseClient";
 import type { Favorite } from "@/types";
@@ -70,8 +75,19 @@ export function MyScreen() {
   const { data: routes } = useAsync(() => fetchAllRoutes(), []);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
-    () => ("Notification" in window ? Notification.permission : "denied")
+    () => initialNotificationPermission()
   );
+
+  // 앱에서는 알림 권한을 비동기로만 알 수 있어 처음 그린 뒤 실제 값으로 바꾼다.
+  useEffect(() => {
+    let cancelled = false;
+    currentNotificationPermission().then((p) => {
+      if (!cancelled) setNotifPermission(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   /**
    * 로그인 관문을 걷어낸 뒤로(App.tsx 참고) 대부분의 사용자는 계정이 없다.
    * 그런 사용자에게 로그아웃 메뉴를 보여주면 누를 수는 있는데 아무 일도
@@ -133,11 +149,9 @@ export function MyScreen() {
 
   const handleNotification = async () => {
     const ok = await requestNotificationPermission();
-    setNotifPermission(
-      ok ? "granted" : "Notification" in window ? Notification.permission : "denied"
-    );
+    setNotifPermission(ok ? "granted" : await currentNotificationPermission());
     if (ok) showToast("알림 권한이 허용되었어요");
-    else showToast("알림 권한이 필요해요. 브라우저 설정에서 허용해 주세요");
+    else showToast(`알림 권한이 필요해요. ${permissionHelpWhere()}`);
   };
 
   const notifPermissionLabel =
