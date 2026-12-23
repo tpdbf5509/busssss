@@ -4,7 +4,7 @@ import type { AppState, Action, StorageLoadError } from "@/store/appContext";
 /**
  * 앱 상태 reducer.
  *
- * AppContext.tsx에 있던 것을 그대로 옮겼다. 그 파일은 불러오는 순간
+ * AppProvider.tsx에 있던 것을 그대로 옮겼다. 그 파일은 불러오는 순간
  * localStorage를 읽고 서비스 모듈을 끌어와서, reducer만 따로 시험할 수
  * 없었다. 여기는 화면과 저장소에 닿지 않는 순수 함수만 둔다.
  */

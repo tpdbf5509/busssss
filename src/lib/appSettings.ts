@@ -8,6 +8,7 @@
  * 다시 붙인다.
  */
 
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import {
   DEFAULT_EVENING,
   DEFAULT_MORNING,
@@ -157,6 +158,19 @@ export function applyAppearance(s: AppSettings): void {
   const dark = resolveDark(s.themeMode, systemPrefersDark());
   applySettings(document.documentElement, s, dark);
   applyThemeColor(document, dark);
+  applySystemBars(dark);
+}
+
+/**
+ * 휴대폰 앱(Capacitor)의 상태바 글자색을 앱 화면 모드에 맞춘다. 앱에서는 theme-color가 통하지
+ * 않고 기기 모드를 따라가, 기기는 라이트인데 앱만 다크면 어두운 바탕에 검은 글자가 된다.
+ * 이름이 바탕 기준이라 Dark가 "어두운 바탕, 밝은 글자"다. 웹에서는 아무것도 하지 않는다.
+ */
+function applySystemBars(dark: boolean): void {
+  if (!Capacitor.isNativePlatform()) return;
+  SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch((err) => {
+    console.debug("[appSettings] 상태바 글자색 설정 실패:", err);
+  });
 }
 
 /** html(또는 시험용 가짜)에 설정 클래스를 붙이거나 뗀다. systemDark는 기기가 다크인지. */
