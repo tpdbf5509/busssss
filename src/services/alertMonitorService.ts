@@ -1,6 +1,7 @@
 import { fetchBusLocations } from "@/services/busLocationService";
 import { fetchAllRoutes, fetchStopsForRoute } from "@/services/routeService";
 import { indexOfStopByOrder } from "@/lib/stopPosition";
+import { buildDropoffSpeech, speakIfEnabled, stopSpeaking } from "@/lib/voiceGuide";
 import {
   alertVehicleMode,
   evaluateDropoffAlert,
@@ -166,6 +167,7 @@ function stopAlarmSound() {
 /** 현재 재생 중인 하차 알람을 중지합니다. */
 export function stopDropoffAlarm() {
   stopAlarmSound();
+  stopSpeaking();
   window.dispatchEvent(new CustomEvent("busssss:dropoff-alarm-stop"));
 }
 
@@ -433,6 +435,8 @@ async function checkActiveAlerts(
 
         if (alert.sound) startDropoffAlarm(title, body);
         if (alert.vibrate) vibrate();
+        // 음성 안내는 알람 소리 설정과 따로다. 마이에서 켠 사람만 들린다.
+        speakIfEnabled(buildDropoffSpeech(alert.targetStation, stopsRemaining));
         await showBrowserNotification(title, body);
 
         const record: AlertRecord = {
