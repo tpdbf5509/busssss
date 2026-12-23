@@ -1,6 +1,14 @@
 import { fetchBusLocations } from "@/services/busLocationService";
 import { fetchAllRoutes, fetchStopsForRoute } from "@/services/routeService";
 import { indexOfStopByOrder } from "@/lib/stopPosition";
+import { buildDropoffSpeech, speakIfEnabled, stopSpeaking } from "@/lib/voiceGuide";
+import {
+  isNativeApp,
+  nativeNotificationPermission,
+  nativeNotify,
+  nativeVibrate,
+  requestNativeNotificationPermission,
+} from "@/lib/nativeBridge";
 import {
   alertVehicleMode,
   evaluateDropoffAlert,
@@ -166,6 +174,7 @@ function stopAlarmSound() {
 /** 현재 재생 중인 하차 알람을 중지합니다. */
 export function stopDropoffAlarm() {
   stopAlarmSound();
+  stopSpeaking();
   window.dispatchEvent(new CustomEvent("busssss:dropoff-alarm-stop"));
 }
 
@@ -179,10 +188,21 @@ export function startDropoffAlarm(title: string, body: string) {
   );
 }
 
+const VIBRATE_PATTERN = [350, 150, 350, 150, 350, 500];
+
+/**
+ * 앱(아이폰)에서는 navigator.vibrate가 없어 기기 햅틱으로, 웹에서는 예전처럼
+ * navigator.vibrate로 울린다. 햅틱은 패턴이 끝날 때까지 기다리므로 기다리지 않고
+ * 흘려보낸다(알림 판정과 기록이 진동이 끝나길 기다릴 이유가 없다).
+ */
 function vibrate() {
+  if (isNativeApp()) {
+    void nativeVibrate(VIBRATE_PATTERN);
+    return;
+  }
   try {
     if (navigator.vibrate) {
-      navigator.vibrate([350, 150, 350, 150, 350, 500]);
+      navigator.vibrate(VIBRATE_PATTERN);
     }
   } catch (err) {
     console.debug("[alertMonitorService] 진동 실패:", err);
@@ -190,6 +210,11 @@ function vibrate() {
 }
 
 async function showBrowserNotification(title: string, body: string) {
+  // 앱 안의 웹 화면에는 Notification이 없다. 아이폰 시스템 알림으로 대신 띄운다.
+  if (isNativeApp()) {
+    await nativeNotify(title, body);
+    return;
+  }
   if (!("Notification" in window)) return;
 
   if (Notification.permission === "default") {
@@ -209,7 +234,31 @@ async function showBrowserNotification(title: string, body: string) {
   }
 }
 
+/**
+ * 화면이 처음 그릴 때 쓸 알림 권한 값(동기). 앱에서는 실제 값을 비동기로만 알 수
+ * 있어 일단 "default"로 두고, 화면이 currentNotificationPermission으로 바로잡는다.
+ * 앱에서 "Notification" in window로 읽으면 늘 "거부됨"으로 보이기 때문이다.
+ */
+export function initialNotificationPermission(): NotificationPermission {
+  if (isNativeApp()) return "default";
+  return "Notification" in window ? Notification.permission : "denied";
+}
+
+/** 지금 알림 권한. 앱이면 아이폰 설정 값, 웹이면 브라우저 값. */
+export async function currentNotificationPermission(): Promise<NotificationPermission> {
+  const native = await nativeNotificationPermission();
+  if (native !== null) return native;
+  return "Notification" in window ? Notification.permission : "denied";
+}
+
+/** 권한이 막혔을 때 어디서 풀어야 하는지 알려 주는 문구의 끝부분. */
+export function permissionHelpWhere(): string {
+  return isNativeApp() ? "설정 앱에서 허용해 주세요" : "브라우저 설정에서 허용해 주세요";
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
+  const native = await requestNativeNotificationPermission();
+  if (native !== null) return native;
   if (!("Notification" in window)) return false;
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
@@ -433,6 +482,8 @@ async function checkActiveAlerts(
 
         if (alert.sound) startDropoffAlarm(title, body);
         if (alert.vibrate) vibrate();
+        // 음성 안내는 알람 소리 설정과 따로다. 마이에서 켠 사람만 들린다.
+        speakIfEnabled(buildDropoffSpeech(alert.targetStation, stopsRemaining));
         await showBrowserNotification(title, body);
 
         const record: AlertRecord = {

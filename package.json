@@ -10,12 +10,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
+    "ios:sync": "vite build && cap sync ios",
+    "ios:open": "cap open ios",
     "typecheck": "tsc --noEmit -p tsconfig.app.json"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.33",
     "@astryxdesign/theme-neutral": "^0.7.33",
     "@stylexjs/stylex": "^0.19.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@supabase/supabase-js": "^2.57.4",
     "fast-xml-parser": "^4.5.0",
     "leaflet": "^1.9.4",
@@ -25,6 +31,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^9.9.1",
     "@types/leaflet": "^1.9.22",
     "@types/react": "^19.3.4",

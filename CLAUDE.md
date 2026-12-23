@@ -22,6 +22,8 @@ UI를 만들거나 고치는 작업이면 `DESIGN.md`도 반드시 읽습니다.
 | `npm run lint` | ESLint |
 | `npm run test` | Vitest (`src/lib`, `src/services`, `src/store`의 `*.test.ts`) |
 | `npm run build` | 배포 빌드 |
+| `npm run ios:sync` | 웹 빌드를 아이폰 앱 프로젝트(`ios/`)에 넣기. Node 24 이상 필요 |
+| `npm run ios:open` | Xcode로 열기 (Mac 필요) |
 
 작업을 끝냈다고 말하기 전에 `typecheck`, `lint`, `test`, `build`를 모두 실행하고 결과를 확인합니다.
 
@@ -37,8 +39,11 @@ src/
   services/            arrivalService(캐시·검증), routeService, directRouteService(길찾기 직행 경로), stationService, alertMonitorService(하차 알림 20초 감시·기록), timetableService(ITS 시간표 노선당 하루 한 번 저장)
   api/                 tago.ts, jeonju.ts, jeonjuBis.ts → 모두 Supabase 프록시 경유
   lib/                 formatArrival, reliability, stopPosition, arrivalPlausibility, heroArrival(히어로 상태·히어로 고르기), commute(출근·퇴근 시간대), serviceSchedule·heroSchedule(운행 전·종료·다음 출발 문구), appSettings(큰 글씨·색약·시간대), dropoffAlert(하차 알림 판정·탄 차량 고정) 등 순수 로직
-  store/               AppContext + appReducer(즐겨찾기 고정 포함) + localStorage 저장
+  store/               AppProvider + appContext(useApp) + appReducer(즐겨찾기 고정 포함) + localStorage 저장
 scripts/contrast-check.mjs   DESIGN.md 4장 색 대비 계산, 값은 src/index.css의 색 변수에서 읽음 (node scripts/contrast-check.mjs --md)
+ios/                   아이폰 앱 프로젝트(Capacitor). 화면 파일(App/App/public)은 ios:sync가 넣고 저장소에는 올리지 않음
+capacitor.config.ts    앱 이름·앱 ID·웹 빌드 폴더
+.github/workflows/ios.yml  아이폰 앱이 빌드되고 시뮬레이터에서 켜지는지 확인
 supabase/functions/    tago-proxy, jeonju-proxy, bis-proxy, sync-bus-data, sync-station-coords(정류장 좌표 → bus_station_coords)
 public/                manifest.json, sw.js, icons/
 ```
@@ -68,7 +73,7 @@ public/                manifest.json, sw.js, icons/
 ## 5. 상태 저장
 
 - 사용자 데이터는 모두 localStorage에만 있습니다. 서버에 올라가는 사용자 데이터는 없습니다.
-  - `busssss_favorites_v1`, `busssss_alerts_v1`, `busssss_recent_routes_v1`, `busssss_alert_records_v1`(알림 센터), `busssss_settings_v1`(큰 글씨·색약·시간대별 내 정류장·화면 모드), `busssss_bis_times_v1`(오늘 날짜의 ITS 배차시간표, 노선별, 날짜가 다르면 버림)
+  - `busssss_favorites_v1`, `busssss_alerts_v1`, `busssss_recent_routes_v1`, `busssss_alert_records_v1`(알림 센터), `busssss_settings_v1`(큰 글씨·색약·시간대별 내 정류장·화면 모드·음성 안내), `busssss_bis_times_v1`(오늘 날짜의 ITS 배차시간표, 노선별, 날짜가 다르면 버림)
   - 하차 알림 감시용: `busssss_alert_fired_v1`(이미 울린 알림, 중복 방지), `busssss_alert_vehicle_seen_v1`(고정한 차량을 마지막으로 본 시각)
 - 저장 형식을 바꿀 때는 예전 데이터가 그대로 읽히게 합니다. 새 필드는 선택 필드(`?`)로 추가합니다.
 - 즐겨찾기 종류: `station`(정류장), `route`(노선), `stop_route`(정류장+노선, 도착 시간이 있는 유일한 종류)
@@ -87,6 +92,7 @@ public/                manifest.json, sw.js, icons/
 - 알림(토스트)은 얇은 헤더 바로 아래(`top-safe-16`)에 뜹니다. 3초 동안 히어로 첫 줄을 덮습니다(사용자 결정).
 - 다크 모드: 마이 → 메뉴(≡) → "다크 모드" 끄기 / 켜기 / 기기 설정(기본 끄기). 색은 CSS 변수(`src/index.css`의 `:root`, `html.dark`)이고 값은 `DESIGN.md` 4-7. 상태바·주소창 색(`theme-color`)은 앱 설정에 맞춰 바뀌지만 iOS 홈 화면 앱은 홈 화면에 추가할 때 읽는다(8장).
 - 시간대별 내 정류장: 마이 → 메뉴(≡)에서 켜고 끄고 시간대를 고친다. 출근·퇴근 지정은 마이 → 즐겨찾기 관리의 알약(켠 때만 보임).
+- 음성 안내: 마이 → 메뉴(≡) → "음성 안내"(기본 꺼짐). 켜면 하차 알림이 울릴 때 `lib/voiceGuide.ts`가 내용을 음성 합성(speechSynthesis, ko-KR)으로 읽고, 알람을 끄면 읽던 것도 멈춥니다. 알림의 소리 설정과는 따로입니다. 켜는 순간 한 번 읽어 보는데, iOS가 사용자가 누른 순간에만 소리를 허용하기 때문입니다. 음성 합성이 없는 기기에서는 켜지지 않고 토스트로 알립니다. 홈·도착 정보를 읽어 주지는 않습니다.
 - 큰 글씨·색약 모드: 마이 → 메뉴(≡) → 더보기. 설정(`lib/appSettings.ts`)은 앱을 열 때 `main.tsx`가 `html`에 붙이고, 마이에서 바꾸면 다시 붙입니다.
 - 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)"), 즐겨찾기·인기 목적지 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 선택한 줄에는 단계(승차 정류장·탑승·정거장 수·하차)와 승차 정류장의 지금 도착 정보를 붙입니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
 - 화면 그리기 예외: 앱 전체와 길찾기 지도는 `ErrorBoundary`(`components/ErrorBoundary.tsx`)로 감쌉니다. 없으면 예외 하나로 앱이 통째로 지워져 하얀 화면만 남습니다(홈 화면 앱 길찾기 위치 허용 직후 실제로 겪음). 앱 전체 화면은 예외 내용을 글자로 보여 줘서 폰 캡처로 원인을 알 수 있습니다. 지도에서 예외가 나면 지도 자리만 안내 글로 바뀌고 목록은 남습니다.
@@ -109,7 +115,7 @@ public/                manifest.json, sw.js, icons/
 - 숨겨 둔 화면(`CardScreen`, `RegionModal`, `AuthScreen`)은 옛 원시 색(`slate-*` 등)을 아직 쓴다. 다크 모드(7단계)에서 바꾸지 않았다 — 되살릴 때 색 이름으로 바꿔야 한다.
 - 지역 설정: "개발 중" 안내만 표시
 - 길찾기: 직행만 계산합니다(갈아타는 경로 없음). 출발지는 정류장 이름이나 "현재 위치에서 출발"(근처 500m 안 정류장 5개까지, 직선거리)입니다. 걷는 시간은 없습니다. 상세는 5-1장 "길찾기"
-- 하차 알림: 앱이 열려 있을 때만 동작 (진동 + 탭 안 알림). 백그라운드 푸시 없음
+- 하차 알림: 앱이 열려 있을 때만 동작 (진동 + 탭 안 알림, 아이폰 앱에서는 기기 진동 + 시스템 알림 배너). 백그라운드 푸시 없음
 
 이 항목들은 사용자가 요청하기 전에 켜거나 고치지 않습니다.
 
@@ -134,6 +140,16 @@ public/                manifest.json, sw.js, icons/
 - **상태바 방식은 `default`입니다**(`index.html`). iOS 26 홈 화면 앱은 세로 길이를 상태바 높이만큼 짧게 잡습니다. `black-translucent`면 화면 맨 아래 47pt에 앱이 그릴 수 없는 흰 띠가 생기고, CSS로는 고칠 수 없습니다(PR #23 실기기 조사). 상태바 줄 색은 `theme-color`(canvas와 같은 값)입니다. 이 설정을 바꾸면 홈 화면 앱을 다시 추가해야 반영됩니다.
 - 핀치 확대는 `touch-action`으로 막혀 있습니다. 앱 셸이 `position: fixed`라 확대하면 화면이 깨지기 때문입니다.
 - 레이아웃을 바꾸면 Safari 탭과 홈 화면 앱 두 가지에서 모두 확인해야 합니다. 직접 확인할 수 없으면 사용자에게 확인을 요청합니다.
+
+## 8-1. 아이폰 앱(Capacitor)
+
+- 웹 코드를 그대로 앱에 넣습니다. 화면은 `src/`에서만 고치고, `ios/`에는 앱 설정(권한 문구, 아이콘, 시작 화면)만 둡니다. 웹(Vercel) 배포는 그대로 유지합니다.
+- 앱인지 웹인지는 `Capacitor.isNativePlatform()`으로 가립니다. 앱에서는 서비스워커를 등록하지 않고, 즐겨찾기 "홈 화면 바로가기" 버튼을 숨기고, `html.ios-standalone`을 붙여 홈 화면 앱과 같은 아래쪽 여백을 씁니다.
+- 앱에서는 `theme-color`가 통하지 않습니다. 상태바 글자색은 `applyAppearance`가 `SystemBars`로 맞춥니다.
+- 앱 안의 웹 화면에는 `Notification`과 `navigator.vibrate`가 없습니다. 그래서 `lib/nativeBridge.ts`가 앱에서만 아이폰 기본 기능으로 대신합니다: 진동은 `@capacitor/haptics`(패턴을 한 번씩 풀어서), 알림은 `@capacitor/local-notifications`(앞에 떠 있어도 배너가 뜨게 `foreground: true`). 웹에서는 이 함수들이 아무것도 안 하고 `false`를 돌려줘 예전 웹 방식으로 이어집니다. 알림 권한 상태는 앱에서 비동기로만 알 수 있어 화면(마이·알림)이 처음에 "default"로 그리고 실제 값으로 바꿉니다(`initialNotificationPermission`, `currentNotificationPermission`). 플러그인을 더하면 `npm run ios:sync`가 `ios/App/CapApp-SPM/Package.swift`를 고치므로 그 변경도 함께 올립니다. 하차 알림 감시는 JS가 도는 동안만 일하므로 앱을 닫거나 오래 백그라운드에 두면 울리지 않습니다.
+- Mac은 파일 이름의 대소문자를 구분하지 않습니다. 대소문자만 다른 파일을 만들면 아이폰 앱 빌드가 실패합니다.
+- 앱의 저장소(localStorage)는 웹과 따로입니다. 웹에서 저장한 즐겨찾기는 앱으로 넘어오지 않습니다.
+- 앱 ID `kr.busstop.jeonju`는 스토어에 올린 뒤에는 바꿀 수 없습니다.
 
 ## 9. 작업 방식
 

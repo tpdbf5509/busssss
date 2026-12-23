@@ -31,6 +31,9 @@ import {
   loadAlertRecords,
   saveAlertRecords,
   requestNotificationPermission,
+  currentNotificationPermission,
+  initialNotificationPermission,
+  permissionHelpWhere,
 } from "@/services/alertMonitorService";
 
 export function AlertScreen({ onBack }: { onBack?: () => void }) {
@@ -42,8 +45,19 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
   const pickAlert = pickAlertId ? state.alerts.find((a) => a.id === pickAlertId) ?? null : null;
   const [records, setRecords] = useState<AlertRecord[]>(() => loadAlertRecords());
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
-    () => ("Notification" in window ? Notification.permission : "denied")
+    () => initialNotificationPermission()
   );
+
+  // 앱에서는 알림 권한을 비동기로만 알 수 있어 처음 그린 뒤 실제 값으로 바꾼다.
+  useEffect(() => {
+    let cancelled = false;
+    currentNotificationPermission().then((p) => {
+      if (!cancelled) setNotifPermission(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -61,11 +75,9 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
 
   const handleRequestPermission = async () => {
     const ok = await requestNotificationPermission();
-    setNotifPermission(
-      ok ? "granted" : "Notification" in window ? Notification.permission : "denied"
-    );
+    setNotifPermission(ok ? "granted" : await currentNotificationPermission());
     if (ok) showToast("알림 권한이 허용되었어요");
-    else showToast("알림 권한이 거부되었어요. 브라우저 설정에서 허용해 주세요");
+    else showToast(`알림 권한이 거부되었어요. ${permissionHelpWhere()}`);
   };
 
   return (

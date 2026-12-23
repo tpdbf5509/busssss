@@ -2,10 +2,12 @@ import { createContext, useContext } from "react";
 import type { Favorite, AlertSetting } from "@/types";
 
 /**
- * 컨텍스트 객체와 useApp 훅은 AppContext.tsx가 아니라 이 파일에 둡니다.
+ * 컨텍스트 객체와 useApp 훅은 AppProvider.tsx가 아니라 이 파일에 둡니다.
  * 컴포넌트 파일이 컴포넌트 외의 값을 함께 export하면 Vite의 Fast Refresh가
  * 해당 모듈 갱신 시 상태를 보존하지 못합니다(react-refresh/only-export-components).
- * AppContext.tsx는 AppProvider 컴포넌트만 export하도록 분리했습니다.
+ * AppProvider.tsx는 AppProvider 컴포넌트만 export하도록 분리했습니다.
+ * 예전 이름 AppContext.tsx는 이 파일과 대소문자만 달라, 둘을 구분하지 않는 Mac에서
+ * 빌드가 실패했습니다. 대소문자만 다른 파일 이름은 쓰지 않습니다.
  */
 
 /**
