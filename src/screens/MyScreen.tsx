@@ -28,6 +28,8 @@ import { fetchAllRoutes } from "@/services/routeService";
 import type { Route } from "@/types/route";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Toggle, TAB_TITLE_CLASS } from "@/components/ui";
+import { AppHeader } from "@/components/AppHeader";
+import { Overlay } from "@/components/Overlay";
 import { showToast } from "@/lib/toastStore";
 import {
   currentNotificationPermission,
@@ -75,6 +77,7 @@ export function MyScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shortcutFavorite, setShortcutFavorite] = useState<Favorite | null>(null);
+  const [shortcutOpen, setShortcutOpen] = useState(false);
 
   /* 즐겨찾기에 방향(기점 → 종점)을 붙이기 위해 노선 목록을 읽는다.
      fetchAllRoutes는 모듈 수준 캐시라, 홈에서 이미 받아 뒀으면 여기서
@@ -186,31 +189,33 @@ export function MyScreen() {
           pb-9) 안에 프로필이 있었고 즐겨찾기 카드가 그 위로 겹쳐 올라왔다.
           4-6 "넓은 파랑 면은 히어로 하나뿐"에 맞춰 파란 면을 걷고, 프로필은
           아래 흰 카드로 옮겼다. */}
-      <header className="bg-canvas px-5 pt-safe-0 shrink-0">
-        <div className="h-14 flex items-center justify-between gap-3">
+
+      {/* 예전에는 이 상자가 overflow-hidden이라, 큰 글씨처럼 내용이 길어지면
+          아래쪽이 스크롤되지 않고 잘렸다. 세로로 스크롤되게 바꾼다. 맨 아래는
+          pb-5 + App 스크롤 영역의 0.5rem = 하단 탭 위 28px. */}
+      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-contain pb-5">
+        {/* 머리글은 스크롤 상자 안에서 위에 붙어 있다. 내리면 접히고, 접힌 만큼 아래
+            내용이 더 보인다(AppHeader). 예전에는 상자 밖에 고정돼 있었다. */}
+        <AppHeader rowClass="justify-between gap-3">
           {/* 제목 높이는 홈 "BUS STOP"과 같다(ui.tsx TAB_TITLE_CLASS). 설정 메뉴
               버튼은 홈의 원형 버튼처럼 제목 줄 가운데에 그대로 둔다. */}
-          <h1 className={TAB_TITLE_CLASS}>마이</h1>
+          <h1 className={`app-header-title ${TAB_TITLE_CLASS}`}>마이</h1>
           {/* 설정 메뉴. 홈 헤더와 같은 원형 버튼(보이는 원 40px, 누르는 영역
               44px). 예전에는 파란 머리 위에 떠 있어서 Dynamic Island(59px
               안전영역)를 피하려고 top을 안전영역 기준으로 따로 계산했다
               (고정 top-14 56px이면 섬 안으로 들어갔다). 이제 헤더 줄 안에
               있어 pt-safe-0이 그 일을 한다. */}
+          <div className="app-header-icon app-header-icon-end shrink-0">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="설정 메뉴"
-            className="relative w-10 h-10 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-ink active:bg-canvas before:content-[''] before:absolute before:-inset-0.5 select-none touch-manipulation transition-transform duration-100 active:scale-[0.98]"
+            className="relative w-10 h-10 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-ink active:bg-canvas before:content-[''] before:absolute before:-inset-0.5 select-none touch-manipulation press"
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
-        </div>
-      </header>
-
-      {/* 예전에는 이 상자가 overflow-hidden이라, 큰 글씨처럼 내용이 길어지면
-          아래쪽이 스크롤되지 않고 잘렸다. 세로로 스크롤되게 바꾼다. 맨 아래는
-          pb-5 + App 스크롤 영역의 0.5rem = 하단 탭 위 28px. */}
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-5">
+          </div>
+        </AppHeader>
         <section className="px-5 pt-2">
           <div className="bg-surface rounded-card border border-line p-4 flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-brand-soft text-brand flex items-center justify-center text-title shrink-0" aria-hidden="true">
@@ -282,14 +287,14 @@ export function MyScreen() {
                             두 버튼은 높이 32px 알약 + 위아래 6px로 누르는 영역 44px. */}
                         <button
                           type="submit"
-                          className="relative select-none touch-manipulation shrink-0 h-8 px-3 rounded-full bg-brand-fill text-white text-caption font-semibold active:bg-brand-fill-deep before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+                          className="press relative select-none touch-manipulation shrink-0 h-8 px-3 rounded-full bg-brand-fill text-white text-caption font-semibold active:bg-brand-fill-deep before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
                         >
                           저장
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="relative select-none touch-manipulation shrink-0 h-8 px-2.5 rounded-full text-caption text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+                          className="press relative select-none touch-manipulation shrink-0 h-8 px-2.5 rounded-full text-caption text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
                         >
                           취소
                         </button>
@@ -347,8 +352,11 @@ export function MyScreen() {
                             휴대폰 앱(Capacitor)에서는 할 수 없어 버튼을 숨긴다. */}
                         {!Capacitor.isNativePlatform() && (
                           <button
-                            onClick={() => setShortcutFavorite(fav)}
-                            className="relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full transition-colors before:content-[''] before:absolute before:-inset-2"
+                            onClick={() => {
+                              setShortcutFavorite(fav);
+                              setShortcutOpen(true);
+                            }}
+                            className="press relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-2"
                             aria-label="홈 화면 바로가기 추가"
                           >
                             <Smartphone className="w-4 h-4" aria-hidden="true" />
@@ -357,7 +365,7 @@ export function MyScreen() {
                         <button
                           onClick={() => startEdit(fav.id, fav.label)}
                           aria-label="이름 바꾸기"
-                          className="relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full transition-colors before:content-[''] before:absolute before:-inset-2"
+                          className="press relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-2"
                         >
                           <Pencil className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -367,7 +375,7 @@ export function MyScreen() {
                             showToast("삭제했어요");
                           }}
                           aria-label="즐겨찾기 삭제"
-                          className="relative p-1.5 text-muted active:text-danger active:bg-canvas rounded-full transition-colors before:content-[''] before:absolute before:-inset-2"
+                          className="press relative p-1.5 text-muted active:text-danger active:bg-canvas rounded-full before:content-[''] before:absolute before:-inset-2"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -383,11 +391,13 @@ export function MyScreen() {
         <p className="text-center text-caption text-muted pt-7">BUS STOP v1.0.0</p>
       </div>
 
+      {/* 닫아도 지우지 않고 open만 끈다. 바로 지우면 시트가 내려가는 움직임 없이 사라진다. */}
       {shortcutFavorite && (
         <Suspense fallback={null}>
           <AddShortcutSheet
             favorite={shortcutFavorite}
-            onClose={() => setShortcutFavorite(null)}
+            open={shortcutOpen}
+            onClose={() => setShortcutOpen(false)}
           />
         </Suspense>
       )}
@@ -396,229 +406,210 @@ export function MyScreen() {
           서랍과 같은 z-50이고 서랍보다 먼저 그려져서, 열려도 서랍 뒤에 깔려
           보이지 않았다(4단계 확인 중 발견). 서랍보다 한 층 위(z-[55])에 둔다.
           토스트(z-[60])와 하차 알람(z-[100])보다는 아래다. */}
-      {logoutConfirmOpen && (
-        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+      {/* 바텀시트: 모서리 28px(hero), sheet 그림자(6장). */}
+      <Overlay
+        open={logoutConfirmOpen}
+        variant="sheet"
+        layerClass="z-[55]"
+        onDismiss={() => setLogoutConfirmOpen(false)}
+        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-6 shadow-sheet"
+      >
+        <h2 className="text-title text-ink mb-2">로그아웃 할까요?</h2>
+        <p className="text-body text-muted mb-5">로컬 설정은 유지됩니다.</p>
+        <div className="flex gap-2">
+          <button
             onClick={() => setLogoutConfirmOpen(false)}
-          />
-          {/* 바텀시트: 모서리 28px(hero), sheet 그림자(6장). */}
-          <div className="relative bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-6 shadow-sheet animate-slide-up">
-            <h2 className="text-title text-ink mb-2">로그아웃 할까요?</h2>
-            <p className="text-body text-muted mb-5">로컬 설정은 유지됩니다.</p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setLogoutConfirmOpen(false)}
-                className="flex-1 py-3 bg-canvas text-ink rounded-full text-body active:bg-line"
-              >
-                취소
-              </button>
-              {/* 예전 빨간 면(흰 글자 3.8:1)은 4-2에서 빨강을 점과 아이콘에만
-                  쓰기로 해서 brand로 바꿨다. 로컬 데이터는 지워지지 않는 동작이다. */}
-              <button
-                onClick={performLogout}
-                className="flex-1 py-3 bg-brand-fill text-white rounded-full text-body font-semibold active:scale-[0.98] transition-transform duration-100"
-              >
-                로그아웃
-              </button>
-            </div>
-          </div>
+            className="press flex-1 py-3 bg-canvas text-ink rounded-full text-body active:bg-line"
+          >
+            취소
+          </button>
+          {/* 예전 빨간 면(흰 글자 3.8:1)은 4-2에서 빨강을 점과 아이콘에만
+              쓰기로 해서 brand로 바꿨다. 로컬 데이터는 지워지지 않는 동작이다. */}
+          <button
+            onClick={performLogout}
+            className="flex-1 py-3 bg-brand-fill text-white rounded-full text-body font-semibold press"
+          >
+            로그아웃
+          </button>
         </div>
-      )}
+      </Overlay>
 
-      {helpOpen && (
-        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setHelpOpen(false)}
-          />
-          <div className="relative bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-5 shadow-sheet">
-            <h2 className="text-title text-ink mb-3">도움말</h2>
-            <ul className="space-y-2 text-body text-muted">
-              {/* 3단계에서 알림이 하단 탭에서 빠져 홈의 종 버튼과 "하차 알림"
-                  바로가기로 옮겨 갔고, 카드 탭은 숨겨져 있다. 예전 문구("알림 탭",
-                  "카드 탭")는 없는 탭을 가리켜서 고쳤다(카드 줄은 뺐다).
-                  그 뒤 홈 빠른 실행("하차 알림" 바로가기)을 지워, 이제 알림 화면은
-                  종 버튼으로만 들어간다. 없는 버튼을 가리키지 않게 "하차 알림"을
-                  문구에서 뺐다. */}
-              <li>· 홈에서 즐겨찾기를 관리하고 도착 정보를 확인해요.</li>
-              <li>· 버스 탭에서 노선을 검색하고 실시간 위치를 볼 수 있어요.</li>
-              <li>· 홈의 종 버튼에서 하차 알림을 설정하면 정거장 전에 알려줘요.</li>
-              <li>· 큰 글씨·색약 모드는 이 기기에서만 적용돼요.</li>
-            </ul>
-            <button
-              onClick={() => setHelpOpen(false)}
-              className="mt-5 w-full py-3 bg-brand-fill text-white rounded-full text-body font-semibold active:scale-[0.98] transition-transform duration-100"
-            >
-              확인
-            </button>
-          </div>
-          </div>
-      )}
+      <Overlay
+        open={helpOpen}
+        variant="sheet"
+        layerClass="z-[55]"
+        onDismiss={() => setHelpOpen(false)}
+        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-5 shadow-sheet"
+      >
+        <h2 className="text-title text-ink mb-3">도움말</h2>
+        <ul className="space-y-2 text-body text-muted">
+          {/* 3단계에서 알림이 하단 탭에서 빠져 홈의 종 버튼과 "하차 알림"
+              바로가기로 옮겨 갔고, 카드 탭은 숨겨져 있다. 예전 문구("알림 탭",
+              "카드 탭")는 없는 탭을 가리켜서 고쳤다(카드 줄은 뺐다).
+              그 뒤 홈 빠른 실행("하차 알림" 바로가기)을 지워, 이제 알림 화면은
+              종 버튼으로만 들어간다. 없는 버튼을 가리키지 않게 "하차 알림"을
+              문구에서 뺐다. */}
+          <li>· 홈에서 즐겨찾기를 관리하고 도착 정보를 확인해요.</li>
+          <li>· 버스 탭에서 노선을 검색하고 실시간 위치를 볼 수 있어요.</li>
+          <li>· 홈의 종 버튼에서 하차 알림을 설정하면 정거장 전에 알려줘요.</li>
+          <li>· 큰 글씨·색약 모드는 이 기기에서만 적용돼요.</li>
+        </ul>
+        <button
+          onClick={() => setHelpOpen(false)}
+          className="mt-5 w-full py-3 bg-brand-fill text-white rounded-full text-body font-semibold press"
+        >
+          확인
+        </button>
+      </Overlay>
 
-      {menuOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+      {/* 설정 서랍: canvas 바탕 위에 설정 행을 흰 카드 한 장 + 1px 구분선으로
+          묶는다(8장 마이). 예전에는 서랍 전체가 흰 면이고 행마다 아래 선을
+          그었다. */}
+      <Overlay
+        open={menuOpen}
+        variant="drawer"
+        onDismiss={() => setMenuOpen(false)}
+        panelClass="bg-canvas w-72 h-full shadow-sheet overflow-y-auto"
+      >
+        <div className="pt-[15vh]" />
+        <div className="px-4 pb-3 flex items-center justify-between">
+          <h2 className="text-title text-ink">설정</h2>
+          {/* 아이콘 20px + 안쪽 4px = 28px, ::before로 사방 8px씩 넓혀 44px. */}
+          <button
             onClick={() => setMenuOpen(false)}
-          />
-            {/* 설정 서랍: canvas 바탕 위에 설정 행을 흰 카드 한 장 + 1px 구분선으로
-                묶는다(8장 마이). 예전에는 서랍 전체가 흰 면이고 행마다 아래 선을
-                그었다. */}
-            <div className="relative bg-canvas w-72 h-full shadow-sheet overflow-y-auto">
-            <div className="pt-[15vh]" />
-            <div className="px-4 pb-3 flex items-center justify-between">
-              <h2 className="text-title text-ink">설정</h2>
-              {/* 아이콘 20px + 안쪽 4px = 28px, ::before로 사방 8px씩 넓혀 44px. */}
-              <button
-                onClick={() => setMenuOpen(false)}
-                aria-label="닫기"
-                className="relative p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2"
-              >
-                <X className="w-5 h-5 text-muted" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mx-4 bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
-
-
-            <SettingRow
-              icon={Bell}
-              label="알림 설정"
-              onClick={handleNotification}
-              subtitle={notifPermissionLabel}
-              subtitleTone={notifPermission === "granted" ? "ok" : "warn"}
-            />
-
-            {/* 시간대별 내 정류장(6단계). 끄면 5단계까지와 똑같이 고정 → 첫 번째
-                stop_route가 히어로에 올라온다. 출근·퇴근 지정은 아래 "즐겨찾기
-                관리"의 정류장+노선 행에서 한다(켠 때만 보인다). 홈은 열릴 때 설정을
-                읽으므로, 바꾼 뒤 홈으로 가면 반영된다. */}
-            <SettingToggle
-              icon={Clock}
-              label="시간대별 내 정류장"
-              checked={settings.commuteSwitch}
-              onChange={(v) => {
-                updateSetting("commuteSwitch", v);
-                showToast(v ? "시간대별 내 정류장을 켰어요" : "시간대별 내 정류장을 껐어요");
-              }}
-            />
-
-            {settings.commuteSwitch && (
-              <div className="px-4 py-3 bg-canvas/60 space-y-3">
-                <CommuteWindowRow
-                  icon={Sunrise}
-                  label="출근"
-                  value={settings.commuteMorning}
-                  onChange={(w) => updateSetting("commuteMorning", w)}
-                />
-                <CommuteWindowRow
-                  icon={Sunset}
-                  label="퇴근"
-                  value={settings.commuteEvening}
-                  onChange={(w) => updateSetting("commuteEvening", w)}
-                />
-                <p className="text-caption text-muted">
-                  이 시간에는 출근·퇴근으로 정한 정류장이 홈 맨 위에 올라와요. 정하지 않았거나 시간대
-                  밖이면 고정한 정류장을 보여 줘요.
-                </p>
-              </div>
-            )}
-
-            {/* 다크 모드(7단계): 끄기 / 켜기 / 기기 설정 따르기. 기본은 끄기다. 앱을 열 때
-                main.tsx와 index.html이 같은 저장값을 읽어 첫 화면부터 적용한다. */}
-            <ThemeModeRow
-              value={settings.themeMode}
-              onChange={(mode) => {
-                updateSetting("themeMode", mode);
-                updateSetting("darkMode", mode === "dark");
-                showToast(
-                  mode === "dark"
-                    ? "다크 모드를 켰어요"
-                    : mode === "system"
-                      ? "기기 설정에 맞춰요"
-                      : "다크 모드를 껐어요",
-                );
-              }}
-            />
-
-            {/* 음성 안내: 켜면 하차 알림이 울릴 때 내용을 소리 내어 읽는다
-                (lib/voiceGuide, alertMonitorService). 기기가 음성 합성을 지원하지
-                않으면 켜지 않고 알린다. 켤 때 한 번 읽어 보는 건 확인용이면서, iOS가
-                사용자가 누른 순간에만 소리를 허용해서 이때 한 번 열어 둬야 나중에
-                알림이 울릴 때 읽을 수 있기 때문이다. */}
-            <SettingToggle
-              icon={Volume2}
-              label="음성 안내"
-              checked={settings.voiceGuide}
-              onChange={(v) => {
-                if (v) {
-                  if (!speak("음성 안내를 켰어요. 하차 알림이 울리면 읽어 드려요.")) {
-                    showToast("이 기기에서는 음성 안내를 쓸 수 없어요", "error");
-                    return;
-                  }
-                } else {
-                  stopSpeaking();
-                }
-                updateSetting("voiceGuide", v);
-                showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
-              }}
-            />
-            {settings.voiceGuide && (
-              <p className="px-4 pb-3 text-caption text-muted">
-                하차 알림이 울릴 때 내용을 소리 내어 읽어 줘요. 기기가 무음이면 들리지 않을 수 있어요.
-              </p>
-            )}
-
-            <SettingRow
-              icon={MoreHorizontal}
-              label="더보기"
-              onClick={() => setMoreOpen((prev) => !prev)}
-              expanded={moreOpen}
-            />
-
-            {moreOpen && (
-              <>
-                <SettingToggle
-                  icon={Type}
-                  label="큰 글씨"
-                  checked={settings.largeText}
-                  onChange={(v) => {
-                    updateSetting("largeText", v);
-                    showToast(v ? "큰 글씨를 켰어요" : "큰 글씨를 껐어요");
-                  }}
-                />
-
-                <SettingToggle
-                  icon={Eye}
-                  label="색약 모드"
-                  checked={settings.colorBlind}
-                  onChange={(v) => {
-                    updateSetting("colorBlind", v);
-                    showToast(v ? "색약 모드를 켰어요" : "색약 모드를 껐어요");
-                  }}
-                />
-
-                <SettingRow
-                  icon={HelpCircle}
-                  label="도움말"
-                  onClick={() => setHelpOpen(true)}
-                />
-              </>
-            )}
-
-            {hasSession && (
-              <SettingRow
-                icon={LogOut}
-                label="로그아웃"
-                danger
-                onClick={() => setLogoutConfirmOpen(true)}
-              />
-            )}
-            </div>
-          </div>
+            aria-label="닫기"
+            className="press relative p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2"
+          >
+            <X className="w-5 h-5 text-muted" aria-hidden="true" />
+          </button>
         </div>
-      )}
+        <div className="mx-4 bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
+        <SettingRow
+          icon={Bell}
+          label="알림 설정"
+          onClick={handleNotification}
+          subtitle={notifPermissionLabel}
+          subtitleTone={notifPermission === "granted" ? "ok" : "warn"}
+        />
+        {/* 시간대별 내 정류장(6단계). 끄면 5단계까지와 똑같이 고정 → 첫 번째
+            stop_route가 히어로에 올라온다. 출근·퇴근 지정은 아래 "즐겨찾기
+            관리"의 정류장+노선 행에서 한다(켠 때만 보인다). 홈은 열릴 때 설정을
+            읽으므로, 바꾼 뒤 홈으로 가면 반영된다. */}
+        <SettingToggle
+          icon={Clock}
+          label="시간대별 내 정류장"
+          checked={settings.commuteSwitch}
+          onChange={(v) => {
+            updateSetting("commuteSwitch", v);
+            showToast(v ? "시간대별 내 정류장을 켰어요" : "시간대별 내 정류장을 껐어요");
+          }}
+        />
+        {settings.commuteSwitch && (
+          <div className="px-4 py-3 bg-canvas/60 space-y-3">
+            <CommuteWindowRow
+              icon={Sunrise}
+              label="출근"
+              value={settings.commuteMorning}
+              onChange={(w) => updateSetting("commuteMorning", w)}
+            />
+            <CommuteWindowRow
+              icon={Sunset}
+              label="퇴근"
+              value={settings.commuteEvening}
+              onChange={(w) => updateSetting("commuteEvening", w)}
+            />
+            <p className="text-caption text-muted">
+              이 시간에는 출근·퇴근으로 정한 정류장이 홈 맨 위에 올라와요. 정하지 않았거나 시간대
+              밖이면 고정한 정류장을 보여 줘요.
+            </p>
+          </div>
+        )}
+        {/* 다크 모드(7단계): 끄기 / 켜기 / 기기 설정 따르기. 기본은 끄기다. 앱을 열 때
+            main.tsx와 index.html이 같은 저장값을 읽어 첫 화면부터 적용한다. */}
+        <ThemeModeRow
+          value={settings.themeMode}
+          onChange={(mode) => {
+            updateSetting("themeMode", mode);
+            updateSetting("darkMode", mode === "dark");
+            showToast(
+              mode === "dark"
+                ? "다크 모드를 켰어요"
+                : mode === "system"
+                  ? "기기 설정에 맞춰요"
+                  : "다크 모드를 껐어요",
+            );
+          }}
+        />
+        {/* 음성 안내: 켜면 하차 알림이 울릴 때 내용을 소리 내어 읽는다
+            (lib/voiceGuide, alertMonitorService). 기기가 음성 합성을 지원하지
+            않으면 켜지 않고 알린다. 켤 때 한 번 읽어 보는 건 확인용이면서, iOS가
+            사용자가 누른 순간에만 소리를 허용해서 이때 한 번 열어 둬야 나중에
+            알림이 울릴 때 읽을 수 있기 때문이다. */}
+        <SettingToggle
+          icon={Volume2}
+          label="음성 안내"
+          checked={settings.voiceGuide}
+          onChange={(v) => {
+            if (v) {
+              if (!speak("음성 안내를 켰어요. 하차 알림이 울리면 읽어 드려요.")) {
+                showToast("이 기기에서는 음성 안내를 쓸 수 없어요", "error");
+                return;
+              }
+            } else {
+              stopSpeaking();
+            }
+            updateSetting("voiceGuide", v);
+            showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
+          }}
+        />
+        {settings.voiceGuide && (
+          <p className="px-4 pb-3 text-caption text-muted">
+            하차 알림이 울릴 때 내용을 소리 내어 읽어 줘요. 기기가 무음이면 들리지 않을 수 있어요.
+          </p>
+        )}
+        <SettingRow
+          icon={MoreHorizontal}
+          label="더보기"
+          onClick={() => setMoreOpen((prev) => !prev)}
+          expanded={moreOpen}
+        />
+        {moreOpen && (
+          <div className="divide-y divide-line animate-reveal">
+            <SettingToggle
+              icon={Type}
+              label="큰 글씨"
+              checked={settings.largeText}
+              onChange={(v) => {
+                updateSetting("largeText", v);
+                showToast(v ? "큰 글씨를 켰어요" : "큰 글씨를 껐어요");
+              }}
+            />
+            <SettingToggle
+              icon={Eye}
+              label="색약 모드"
+              checked={settings.colorBlind}
+              onChange={(v) => {
+                updateSetting("colorBlind", v);
+                showToast(v ? "색약 모드를 켰어요" : "색약 모드를 껐어요");
+              }}
+            />
+            <SettingRow
+              icon={HelpCircle}
+              label="도움말"
+              onClick={() => setHelpOpen(true)}
+            />
+          </div>
+        )}
+        {hasSession && (
+          <SettingRow
+            icon={LogOut}
+            label="로그아웃"
+            danger
+            onClick={() => setLogoutConfirmOpen(true)}
+          />
+        )}
+        </div>
+      </Overlay>
     </div>
   );
 }
@@ -687,7 +678,7 @@ function CommutePill({
       onClick={onToggle}
       aria-pressed={selected}
       aria-label={`${label} 정류장으로 정하기`}
-      className={`relative h-7 px-2.5 shrink-0 whitespace-nowrap rounded-full border flex items-center gap-1 text-caption font-semibold select-none touch-manipulation transition-colors before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
+      className={`relative h-7 px-2.5 shrink-0 whitespace-nowrap rounded-full border flex items-center gap-1 text-caption font-semibold select-none touch-manipulation press before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
         selected
           ? "bg-brand-soft border-brand text-brand"
           : "bg-surface border-line text-muted active:bg-canvas"
@@ -779,7 +770,7 @@ function SettingRow({
        쓰므로(4-2) 로그아웃은 아이콘만 danger다. */
     <button
       onClick={onClick}
-      className="w-full min-h-16 flex items-center gap-3 px-4 py-3 select-none touch-manipulation active:bg-canvas transition-colors duration-75"
+      className="w-full min-h-16 flex items-center gap-3 px-4 py-3 select-none touch-manipulation active:bg-canvas press-row"
     >
       <Icon className={`w-4.5 h-4.5 shrink-0 ${danger ? "text-danger" : "text-muted"}`} />
       <span className="flex-1 text-left text-body text-ink">
@@ -795,7 +786,7 @@ function SettingRow({
         </span>
       )}
       <ChevronRight
-        className={`w-4 h-4 text-faint transition-transform ${
+        className={`w-4 h-4 text-faint transition-transform duration-normal ${
           expanded ? "rotate-90" : ""
         }`}
         aria-hidden="true"

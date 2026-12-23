@@ -42,7 +42,7 @@ export function StorageErrorBanner() {
           <button
             onClick={() => dispatch({ type: "DISMISS_STORAGE_ERROR" })}
             /* 높이 32px 알약 + 위아래 6px로 누르는 영역 44px. */
-            className="relative mt-2 h-8 px-3 rounded-full bg-surface border border-line text-caption font-semibold text-ink active:bg-canvas transition-colors before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+            className="press relative mt-2 h-8 px-3 rounded-full bg-surface border border-line text-caption font-semibold text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
           >
             확인했어요
           </button>

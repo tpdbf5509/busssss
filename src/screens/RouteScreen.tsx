@@ -358,7 +358,7 @@ export function RouteScreen() {
       type="button"
       onClick={() => void startFromCurrentLocation()}
       disabled={locating}
-      className="select-none touch-manipulation mb-3 w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-3 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 transition-colors duration-75"
+      className="select-none touch-manipulation mb-3 w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-3 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 press"
     >
       {locating ? (
         <Loader2 className="w-5 h-5 text-brand animate-spin" aria-hidden="true" />
@@ -372,7 +372,7 @@ export function RouteScreen() {
   const favoriteTarget: Field = active ?? (fromGroup ? "to" : "from");
 
   const pillClass =
-    "relative select-none touch-manipulation h-10 rounded-full bg-surface border border-line px-4 text-body text-ink active:bg-brand-soft active:scale-[0.98] transition-transform duration-100 before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5";
+    "relative select-none touch-manipulation h-10 rounded-full bg-surface border border-line px-4 text-body text-ink active:bg-brand-soft press before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5";
 
   const renderField = (field: Field) => {
     const value = field === "from" ? fromText : toText;
@@ -404,7 +404,7 @@ export function RouteScreen() {
             onClick={() => clearField(field)}
             aria-label={isFrom ? "출발 정류장 지우기" : "도착 정류장 지우기"}
             /* 보이는 원 24px, ::before로 사방 10px씩 넓혀 누르는 영역 44px. */
-            className="select-none touch-manipulation absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2.5"
+            className="press select-none touch-manipulation absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2.5"
           >
             <X className="w-4 h-4 text-faint" />
           </button>
@@ -478,7 +478,7 @@ export function RouteScreen() {
               onClick={swap}
               aria-label="출발과 도착 바꾸기"
               /* 보이는 원 32px, ::before로 넓혀 누르는 영역 44px. */
-              className="select-none touch-manipulation absolute right-14 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-surface border border-line flex items-center justify-center active:bg-canvas before:content-[''] before:absolute before:-inset-1.5"
+              className="press select-none touch-manipulation absolute right-14 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-surface border border-line flex items-center justify-center active:bg-canvas before:content-[''] before:absolute before:-inset-1.5"
             >
               <ArrowUpDown className="w-4 h-4 text-muted" aria-hidden="true" />
             </button>
@@ -487,7 +487,7 @@ export function RouteScreen() {
       </header>
 
       {/* 좌우 20px. 아래 pb-5 + App 스크롤 영역의 0.5rem = 하단 탭 위 28px. */}
-      <div className="flex-1 overflow-y-auto overscroll-none px-5 pb-5">
+      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-none px-5 pb-5">
         {/* 1) 정류장 이름을 치는 중: 검색 결과에서 고른다 */}
         {typing && active && (
           <>
@@ -517,7 +517,7 @@ export function RouteScreen() {
                     key={group.stations[0]?.id ?? group.name}
                     type="button"
                     onClick={() => pickGroup(active, group)}
-                    className="w-full min-h-14 px-4 py-3 text-left select-none touch-manipulation transition-colors duration-75 active:bg-canvas"
+                    className="w-full min-h-14 px-4 py-3 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
                     <p className="text-body-strong text-ink truncate">{group.name}</p>
                     <p className="mt-0.5 text-caption text-muted truncate tabular-nums">
@@ -591,7 +591,7 @@ export function RouteScreen() {
                       type="button"
                       onClick={() => setSelectedKey(key)}
                       aria-pressed={selected}
-                      className="w-full min-h-16 px-4 py-3.5 text-left select-none touch-manipulation transition-colors duration-75 active:bg-canvas"
+                      className="w-full min-h-16 px-4 py-3.5 text-left select-none touch-manipulation press-row active:bg-canvas"
                     >
                       <div className="flex items-center gap-3">
                         {/* 버스 탭 검색 결과와 같은 배지: 48×36, 모서리 12px. */}

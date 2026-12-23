@@ -5,6 +5,7 @@ import { heroArrivalView, updatedLabel, type HeroArrivalView } from "@/lib/heroA
 import { heroScheduleNote, type HeroScheduleNote } from "@/lib/heroSchedule";
 import { serviceStatus } from "@/lib/serviceSchedule";
 import { useTodayTimetable } from "@/hooks/useTodayTimetable";
+import { prefersReducedMotion } from "@/lib/motion";
 import { MiniRouteLine } from "@/components/MiniRouteLine";
 import { ReliabilityChip } from "@/components/ui";
 import type { Favorite } from "@/types";
@@ -101,8 +102,7 @@ export function HeroArrivalCard({
    넣을 수 없어(버튼 안의 버튼) 형제로 겹쳐 둔다. 그래서 줄어드는 효과를
    카드 버튼이 아니라 둘을 감싼 바깥 상자에 준다 — 안 그러면 누르는 동안
    새로고침 버튼만 제자리에 남아 어긋나 보인다. */
-const PRESS_WRAP =
-  "transition-transform duration-100 has-[.hero-press:active]:scale-[0.98]";
+const PRESS_WRAP = "press-wrap";
 
 /**
  * 히어로 카드의 화면만 그린다. 상태는 밖에서 받는다.
@@ -140,6 +140,13 @@ export function HeroArrivalCardView({
   refreshing: boolean;
 }) {
   const { state, stopsAway } = view;
+  /* 새로고침이 끝나도 돌던 바퀴를 마저 돌고 멈춘다. 바로 멈추면 아이콘이 중간 각도에서 튄다. */
+  const [spinning, setSpinning] = useState(refreshing);
+  if (refreshing && !spinning) setSpinning(true);
+  useEffect(() => {
+    // 동작 줄이기에서는 바퀴가 돌지 않아 "한 바퀴 끝" 신호가 오지 않는다. 바로 끝낸다.
+    if (!refreshing && prefersReducedMotion()) setSpinning(false);
+  }, [refreshing]);
   const hasData =
     state === "normal" || state === "arriving" || state === "stopsOnly" || state === "atOrigin";
 
@@ -236,9 +243,14 @@ export function HeroArrivalCardView({
         disabled={refreshing}
         aria-label="새로고침"
         aria-busy={refreshing}
-        className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center select-none touch-manipulation active:bg-white/25 before:content-[''] before:absolute before:-inset-1.5"
+        className="press absolute top-5 right-5 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center select-none touch-manipulation active:bg-white/25 before:content-[''] before:absolute before:-inset-1.5"
       >
-        <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+        <RefreshCw
+          className={`w-4 h-4 ${spinning ? "animate-spin" : ""}`}
+          onAnimationIteration={() => {
+            if (!refreshing) setSpinning(false);
+          }}
+        />
       </button>
     </div>
   );
@@ -327,7 +339,7 @@ export function HeroEmptyCard({ onAdd }: { onAdd: () => void }) {
     <button
       type="button"
       onClick={onAdd}
-      className="w-full h-[16.5rem] px-5 rounded-hero bg-surface border-[1.5px] border-dashed border-faint flex flex-col items-center justify-center text-center select-none touch-manipulation transition-transform duration-100 active:scale-[0.98]"
+      className="w-full h-[16.5rem] px-5 rounded-hero bg-surface border-[1.5px] border-dashed border-faint flex flex-col items-center justify-center text-center select-none touch-manipulation press"
     >
       <span className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center">
         <Plus className="w-6 h-6 text-brand" aria-hidden="true" />

@@ -1,0 +1,278 @@
+/* 모션 (DESIGN.md 6장 "움직임"). 사용자가 준 UI 모션 디자인 지침서를 옮긴 파일이다.
+ *
+ * - 화면은 이 변수와 클래스만 쓴다. 화면마다 시간·곡선을 직접 적지 않는다.
+ * - JS가 함께 알아야 하는 시간(사라진 뒤 지우는 시점)은 lib/motion.ts의 MOTION_MS에 같은
+ *   값으로 있다. 값을 바꾸면 두 곳을 함께 바꾼다(motion.test.ts가 어긋남을 잡는다).
+ * - 움직이는 속성은 transform·scale·opacity뿐이다. 자리를 다시 계산하지 않아 60fps를 지킨다.
+ * - 키프레임이 아니라 transition으로 만든다. 도중에 상태가 바뀌면 지금 위치에서 이어진다.
+ * - 동작 줄이기는 index.css 맨 아래 prefers-reduced-motion 규칙이 한꺼번에 처리한다.
+ */
+:root {
+  /* 속도 곡선 */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-linear: linear;
+
+  /* 지속 시간 */
+  --motion-instant: 80ms;
+  --motion-fast: 150ms;
+  --motion-normal: 250ms;
+  --motion-medium: 300ms;
+  --motion-slow: 450ms;
+  --motion-long: 750ms;
+
+  /* 지침서 본문에만 있고 변수 목록에는 없는 값 */
+  --motion-release: 160ms; /* 3.6 손을 뗀 뒤 복귀 */
+  --motion-scrim: 200ms; /* 3.2 팝업 배경 어두워짐 */
+  --motion-header: 280ms; /* 3.4 상단 메뉴 줄어듦 */
+  /* 서랍·아래 시트 닫힘. 지침서에 값이 없다. 팝업(150ms)보다 훨씬 먼 거리를 움직이므로
+     조금 길게, 열릴 때(300ms)보다는 짧게 잡았다. */
+  --motion-panel-exit: 200ms;
+}
+
+/* ── 3.6 버튼 ─────────────────────────────────────────────
+   transform이 아니라 scale 속성을 쓴다. 가운데 맞춤(-translate-y-1/2)이 있는 버튼도 자리를
+   잃지 않는다. 누를 때 80ms, 뗄 때 160ms. */
+.press,
+.press-row {
+  transition-property: scale, background-color, border-color, color, opacity;
+  transition-duration: var(--motion-release);
+  transition-timing-function: var(--ease-enter);
+}
+.press:active:not(:disabled) {
+  scale: 0.96;
+}
+.press:active,
+.press-row:active {
+  transition-duration: var(--motion-instant);
+}
+/* 카드 안에 다른 버튼이 겹쳐 있어 바깥 상자가 대신 줄어드는 경우(홈 히어로). */
+.press-wrap {
+  transition: scale var(--motion-release) var(--ease-enter);
+}
+.press-wrap:has(.hero-press:active) {
+  scale: 0.96;
+  transition-duration: var(--motion-instant);
+}
+
+/* ── 3.1~3.3 서랍·아래 시트·팝업 (components/Overlay.tsx) ──────
+   data-state: from(나타나기 직전) → open → closed(사라지는 중).
+   사라지는 동안에는 터치를 통과시켜 아래 화면을 바로 누를 수 있다. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+}
+.overlay[data-state="closed"] {
+  pointer-events: none;
+}
+
+.overlay-scrim {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--motion-medium) var(--ease-enter);
+}
+.overlay[data-variant="dialog"] .overlay-scrim {
+  transition-duration: var(--motion-scrim);
+}
+.overlay:not([data-state="open"]) .overlay-scrim {
+  opacity: 0;
+}
+.overlay[data-state="closed"] .overlay-scrim {
+  transition: opacity var(--motion-panel-exit) var(--ease-exit);
+}
+.overlay[data-variant="dialog"][data-state="closed"] .overlay-scrim {
+  transition-duration: var(--motion-fast);
+}
+
+.overlay-panel {
+  position: relative;
+  transition:
+    transform var(--motion-medium) var(--ease-enter),
+    opacity var(--motion-medium) var(--ease-enter);
+}
+.overlay[data-state="closed"] .overlay-panel {
+  transition-duration: var(--motion-panel-exit);
+  transition-timing-function: var(--ease-exit);
+}
+
+.overlay[data-variant="drawer"] {
+  justify-content: flex-end;
+}
+.overlay[data-variant="drawer"]:not([data-state="open"]) .overlay-panel {
+  transform: translateX(100%);
+}
+
+.overlay[data-variant="sheet"] {
+  align-items: flex-end;
+  justify-content: center;
+}
+.overlay[data-variant="sheet"]:not([data-state="open"]) .overlay-panel {
+  transform: translateY(100%);
+}
+
+.overlay[data-variant="dialog"] {
+  align-items: center;
+  justify-content: center;
+}
+.overlay[data-variant="dialog"] .overlay-panel {
+  transition-duration: var(--motion-normal);
+}
+.overlay[data-variant="dialog"][data-state="from"] .overlay-panel {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+}
+.overlay[data-variant="dialog"][data-state="closed"] .overlay-panel {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition-duration: var(--motion-fast);
+}
+
+/* 넓은 화면(PC)에서는 아래 시트가 가운데 뜨는 팝업이 되므로 움직임도 팝업 값을 쓴다. */
+@media (min-width: 640px) {
+  .overlay[data-variant="sheet"] {
+    align-items: center;
+  }
+  .overlay[data-variant="sheet"] .overlay-scrim {
+    transition-duration: var(--motion-scrim);
+  }
+  .overlay[data-variant="sheet"] .overlay-panel {
+    transition-duration: var(--motion-normal);
+  }
+  .overlay[data-variant="sheet"][data-state="from"] .overlay-panel {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  .overlay[data-variant="sheet"][data-state="closed"] .overlay-panel {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  .overlay[data-variant="sheet"][data-state="closed"] .overlay-scrim,
+  .overlay[data-variant="sheet"][data-state="closed"] .overlay-panel {
+    transition-duration: var(--motion-fast);
+  }
+}
+
+/* 토스트도 팝업 값이다. 화면 위쪽에 있으므로 위에서 내려오고 위로 사라진다. */
+.toast {
+  transition:
+    transform var(--motion-normal) var(--ease-enter),
+    opacity var(--motion-normal) var(--ease-enter);
+}
+.toast[data-state="from"] {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.96);
+}
+.toast[data-state="closed"] {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-exit);
+  pointer-events: none;
+}
+
+/* ── 3.7 화면 전환 (components/ScreenStack.tsx) ────────────────
+   순서가 뒤인 화면이 위에 있고 화면 폭만큼, 앞인 화면은 아래에서 24%만 움직인다.
+   뒤로 가기는 같은 자리로 되돌아가므로 저절로 반대 방향이 된다. */
+.screen-stack {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip; /* 화면 밖에 있는 층에 초점이 가도 옆으로 밀리지 않게 */
+}
+.screen-layer {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  background-color: rgb(var(--c-canvas));
+  transition:
+    transform var(--motion-medium) var(--ease-move),
+    opacity var(--motion-medium) var(--ease-move);
+}
+.screen-layer[data-pos="left"] {
+  transform: translateX(-24%);
+  opacity: 0.4;
+}
+.screen-layer[data-pos="right"] {
+  transform: translateX(100%);
+}
+
+/* ── 3.4 스크롤에 따른 상단 메뉴 (components/AppHeader.tsx) ──────
+   줄 높이(3.5rem)는 그대로 두고 바탕 판과 내용만 옮기고 줄인다. 높이를 직접 바꾸면 아래
+   내용이 매 프레임 다시 놓인다. 접히면 0.625rem 낮아진다.
+   header와 줄은 터치를 통과시키고 바탕 판과 버튼만 받는다. 그래야 접힌 만큼 드러난 자리를
+   누르면 그 아래 카드가 눌리고, 제목 뒤에 가려진 카드는 눌리지 않는다. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.app-header-plate {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(var(--c-canvas));
+  pointer-events: auto;
+}
+.app-header button {
+  pointer-events: auto;
+}
+.app-header-plate,
+.app-header-row,
+.app-header-lower {
+  transition: transform var(--motion-header) var(--ease-move);
+}
+.app-header-row,
+.app-header-lower {
+  position: relative;
+}
+.app-header-title,
+.app-header-icon {
+  transition: scale var(--motion-header) var(--ease-move);
+}
+.app-header-title,
+.app-header-icon {
+  transform-origin: left center;
+}
+.app-header-icon-end {
+  transform-origin: right center;
+}
+.app-header[data-compact] .app-header-plate,
+.app-header[data-compact] .app-header-lower {
+  transform: translateY(-0.625rem);
+}
+.app-header[data-compact] .app-header-row {
+  transform: translateY(-0.3125rem);
+}
+.app-header[data-compact] .app-header-title {
+  scale: 0.9;
+}
+.app-header[data-compact] .app-header-icon {
+  scale: 0.92;
+}
+/* 줄어든 버튼도 누르는 영역은 44px을 지킨다(48 × 0.92 = 44). */
+.app-header[data-compact] .app-header-icon button::before {
+  inset: -4px;
+}
+.app-header[data-compact] .app-header-title button::before {
+  top: -1rem;
+  bottom: -1rem;
+}
+
+/* ── 두 칸 전환 알약(노선/정류장, 실시간/전체) ─────────────── */
+.segment-pill {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc(50% - 0.25rem);
+  border-radius: 9999px;
+  background-color: rgb(var(--c-surface));
+  transition: transform var(--motion-normal) var(--ease-move);
+}
+.segment-pill[data-second] {
+  transform: translateX(100%);
+}

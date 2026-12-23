@@ -4,6 +4,9 @@ import { useApp } from "@/store/appContext";
 import { StorageErrorBanner } from "@/components/StorageErrorBanner";
 import { BottomNav, type TabId } from "@/components/BottomNav";
 import { ToastContainer } from "@/components/Toast";
+import { Overlay, OVERLAY_ROOT_ID } from "@/components/Overlay";
+import { ScreenStack } from "@/components/ScreenStack";
+import { scrollScreenToTop } from "@/lib/smoothScroll";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { BusScreen } from "@/screens/BusScreen";
 import { RouteScreen } from "@/screens/RouteScreen";
@@ -15,6 +18,9 @@ import { BellRing, Info, X } from "lucide-react";
 
 type DropoffAlarm = { title: string; body: string };
 
+/** 화면 전환 방향(ScreenStack). 하단 탭은 놓인 순서, 알림은 홈에서 들어가는 안쪽 화면이라 맨 뒤다. */
+const TAB_ORDER: Record<TabId, number> = { home: 0, bus: 1, route: 2, my: 3, alert: 4 };
+
 function AppContent() {
   const { state } = useApp();
   const [tab, setTab] = useState<TabId>("home");
@@ -24,7 +30,6 @@ function AppContent() {
     name: string;
     arsId?: string;
   } | null>(null);
-  const [homeRefreshKey, setHomeRefreshKey] = useState(0);
   /* 알림 화면은 하단 탭에 없다(DESIGN.md 7-9). 그래서 화면 위쪽 뒤로 가기는
      들어오기 직전의 탭으로 돌려보낸다. 예전에는 홈 헤더의 벨과 홈 빠른 실행
      "하차 알림" 두 곳에서 들어왔고, 빠른 실행을 지운 뒤로는 벨 하나로만
@@ -37,10 +42,6 @@ function AppContent() {
   const deepLinkHandledRef = useRef(false);
 
   useDropoffAlertMonitor();
-
-  useEffect(() => {
-       mainRef.current?.scrollTo(0, 0);
-     }, [tab]);
 
   // B4. 즐겨찾기 바로가기 딥링크(?favorite=<id>) — 홈 화면에 개별 추가된
   // 아이콘으로 들어오면, 탭 이동 없이 바로 그 정류장/노선 화면으로 진입합니다.
@@ -108,11 +109,13 @@ function AppContent() {
   }, []);
 
   const handleTabChange = (nextTab: TabId) => {
-    // 다른 탭에서 홈으로 돌아올 때 HomeScreen을 다시 마운트해
-    // 도착 정보와 홈 화면 데이터를 새로 불러오도록 합니다.
-    if (nextTab === "home" && tab !== "home") {
-      setHomeRefreshKey((key) => key + 1);
+    // 이미 보고 있는 탭을 다시 누르면 그 화면을 맨 위로 올린다(모션 지침 3.5).
+    if (nextTab === tab) {
+      if (mainRef.current) scrollScreenToTop(mainRef.current);
+      return;
     }
+    // 다른 탭에서 돌아오면 화면이 새로 그려져 도착 정보와 설정을 새로 불러온다. 예전에는 홈에
+    // key를 바꿔 다시 그리게 했는데, 전환 도중 되돌아올 때 화면이 끊겨서 뺐다.
     if (nextTab === "alert" && tab !== "alert") {
       setAlertReturnTab(tab);
     }
@@ -148,20 +151,25 @@ function AppContent() {
 
   return (
     <div className="max-w-md mx-auto bg-canvas fixed inset-0 overflow-hidden flex flex-col">
-      {dropoffAlarm && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-6">
-          {/* animate-pulse는 로딩 스켈레톤용 무한 opacity 깜빡임이다. 사용자가
-              급하게 읽고 눌러야 하는 실제 알람 내용에 걸려 있으면 계속 흐려졌다
-              밝아지길 반복해 방해가 된다 — 알람 카드에는 붙이지 않는다. */}
-          {/* 4단계(DESIGN.md 8장): 🔔 이모지 대신 BellRing 아이콘. 이모지는 기기마다
-              모양이 달라지고 색을 맞출 수 없었다. 빨강은 아이콘에만 쓴다(4-2) —
-              예전 연분홍 원 바탕은 canvas로, 빨간 "알람 끄기" 면(흰 글자 3.8:1)은
-              brand로 바꿨다. 카드는 바텀시트와 같은 28px 모서리와 sheet 그림자. */}
-          <div
-            role="alertdialog"
-            aria-labelledby="dropoff-alarm-title"
-            className="w-full max-w-sm rounded-hero bg-surface shadow-sheet p-7 text-center"
-          >
+      {/* animate-pulse는 로딩 스켈레톤용 무한 opacity 깜빡임이다. 사용자가
+          급하게 읽고 눌러야 하는 실제 알람 내용에 걸려 있으면 계속 흐려졌다
+          밝아지길 반복해 방해가 된다 — 알람 카드에는 붙이지 않는다. */}
+      {/* 4단계(DESIGN.md 8장): 🔔 이모지 대신 BellRing 아이콘. 이모지는 기기마다
+          모양이 달라지고 색을 맞출 수 없었다. 빨강은 아이콘에만 쓴다(4-2) —
+          예전 연분홍 원 바탕은 canvas로, 빨간 "알람 끄기" 면(흰 글자 3.8:1)은
+          brand로 바꿨다. 카드는 바텀시트와 같은 28px 모서리와 sheet 그림자. */}
+      <Overlay
+        open={!!dropoffAlarm}
+        variant="dialog"
+        layerClass="z-[100]"
+        scrimClass="bg-black/60"
+        className="p-6"
+        role="alertdialog"
+        labelledBy="dropoff-alarm-title"
+        panelClass="w-full max-w-sm rounded-hero bg-surface shadow-sheet p-7 text-center"
+      >
+        {dropoffAlarm && (
+          <>
             <div className="mx-auto mb-4 h-16 w-16 rounded-full bg-canvas flex items-center justify-center">
               <BellRing className="w-8 h-8 text-danger" aria-hidden="true" />
             </div>
@@ -176,13 +184,13 @@ function AppContent() {
                 stopDropoffAlarm();
                 setDropoffAlarm(null);
               }}
-              className="mt-7 w-full rounded-full bg-brand-fill px-5 py-4 text-body-strong font-bold text-white active:scale-[0.98] transition-transform duration-100"
+              className="mt-7 w-full rounded-full bg-brand-fill px-5 py-4 text-body-strong font-bold text-white press"
             >
               알람 끄기
             </button>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Overlay>
 
       {/* StorageErrorBanner는 문서 흐름 안에 그대로 둔다 — 저장 손상 경고라
           항상 자리를 차지해야 사용자가 놓치지 않는다. */}
@@ -212,7 +220,7 @@ function AppContent() {
                 clearDeepLinkParam();
               }}
               /* 아이콘 16px, ::before로 사방 14px 넓혀 누르는 영역 44px. */
-              className="relative text-faint active:text-muted shrink-0 before:content-[''] before:absolute before:-inset-3.5"
+              className="press relative text-faint active:text-muted shrink-0 before:content-[''] before:absolute before:-inset-3.5"
               aria-label="닫기"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -222,24 +230,28 @@ function AppContent() {
       )}
 
       {/* 하단 탭은 이 영역 위에 떠 있다(BottomNav 참고). 탭이 덮는 높이만큼
-          아래를 비워(pb-nav-clear) 어느 화면이든 마지막 항목이 탭에 가려지지
+          아래를 비워(ScreenStack 층의 pb-nav-clear) 어느 화면이든 마지막 항목이 탭에 가려지지
           않게 한다. 높이를 꽉 채우는 화면(버스, 길찾기, 마이)은 이 여백만큼
           짧아져 탭 위에서 끝난다. */}
-      <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-none pb-nav-clear">
-        {tab === "home" && <HomeScreen key={homeRefreshKey} onNavigate={handleNavigate} />}
-        {tab === "bus" && (
-          <BusScreen
-            initialRouteId={pendingRouteId ?? undefined}
-            onConsumeInitialRoute={() => setPendingRouteId(null)}
-            initialStation={pendingStation ?? undefined}
-            onConsumeInitialStation={() => setPendingStation(null)}
-          />
-        )}
-       {tab === "route" && <RouteScreen />}
-        {tab === "alert" && <AlertScreen onBack={() => handleTabChange(alertReturnTab)} />}
-        {tab === "my" && <MyScreen />}
+      <main ref={mainRef} className="relative flex-1 min-h-0">
+        <ScreenStack screen={tab} order={TAB_ORDER[tab]}>
+          {tab === "home" && <HomeScreen onNavigate={handleNavigate} />}
+          {tab === "bus" && (
+            <BusScreen
+              initialRouteId={pendingRouteId ?? undefined}
+              onConsumeInitialRoute={() => setPendingRouteId(null)}
+              initialStation={pendingStation ?? undefined}
+              onConsumeInitialStation={() => setPendingStation(null)}
+            />
+          )}
+          {tab === "route" && <RouteScreen />}
+          {tab === "alert" && <AlertScreen onBack={() => handleTabChange(alertReturnTab)} />}
+          {tab === "my" && <MyScreen />}
+        </ScreenStack>
       </main>
       <BottomNav active={tab} onChange={handleTabChange} />
+      {/* 서랍·시트·팝업이 그려지는 자리(components/Overlay.tsx). */}
+      <div id={OVERLAY_ROOT_ID} />
     </div>
   );
 }

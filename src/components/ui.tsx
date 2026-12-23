@@ -39,7 +39,7 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
       <p className="text-body text-muted mb-4">잠시 후 다시 시도해 주세요</p>
       <button
         onClick={onRetry}
-        className="h-11 px-5 bg-ink text-white rounded-full text-body active:bg-ink/90 transition-colors flex items-center gap-2"
+        className="press h-11 px-5 bg-ink text-white rounded-full text-body active:bg-ink/90 flex items-center gap-2"
       >
         <Loader2 className="w-4 h-4" aria-hidden="true" />
         다시 시도
@@ -158,13 +158,24 @@ export function ReliabilityTag({
  */
 export function BackButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="뒤로 가기"
-      className="relative w-10 h-10 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-ink active:bg-canvas before:content-[''] before:absolute before:-inset-0.5 select-none touch-manipulation transition-transform duration-100 active:scale-[0.98]"
-    >
-      <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-    </button>
+    /* 상단 메뉴가 접히면 함께 작아진다(AppHeader). */
+    <div className="app-header-icon shrink-0">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label="뒤로 가기"
+        className="relative w-10 h-10 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-ink active:bg-canvas before:content-[''] before:absolute before:-inset-0.5 select-none touch-manipulation press"
+      >
+        <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+      </button>
+    </div>
   );
+}
+
+/**
+ * 두 칸 전환(노선/정류장, 실시간 도착/전체 경유노선)의 선택된 흰 알약. 고른 칸으로 미끄러진다.
+ * 부모 틀은 relative + p-1이고, 두 버튼은 같은 폭(flex-1)이어야 한다.
+ */
+export function SegmentPill({ second }: { second: boolean }) {
+  return <span aria-hidden="true" className="segment-pill" data-second={second || undefined} />;
 }

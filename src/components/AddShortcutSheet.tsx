@@ -10,9 +10,11 @@ import type { Favorite } from "@/types";
  */
 export function AddShortcutSheet({
   favorite,
+  open,
   onClose,
 }: {
   favorite: Favorite;
+  open: boolean;
   onClose: () => void;
 }) {
   const shortcutUrl = (() => {
@@ -24,12 +26,12 @@ export function AddShortcutSheet({
 
   /* Astryx BottomSheet. 어두운 배경, 아래로 끌어 닫기, 바깥 누르기·ESC 닫기를 맡는다.
      높이는 내용만큼(hug). 위쪽 모서리는 앱의 28px(hero)로 덮어쓴다(Astryx 기본은 20px,
-     앱 Tailwind 클래스가 층 밖이라 이긴다). 열림은 부모가 이 컴포넌트를 그릴 때 정하므로
-     isOpen은 늘 true고, 닫힘은 onClose로 알린다. */
+     앱 Tailwind 클래스가 층 밖이라 이긴다). 열고 닫는 움직임도 Astryx가 하고, 시간과
+     곡선은 astryxTheme.ts에서 앱 값으로 맞춘다. 닫힘은 onClose로 알린다. */
   return (
     <BottomSheet
       label={`${favorite.name} 바로가기 추가`}
-      isOpen
+      isOpen={open}
       height="hug"
       className="rounded-t-hero"
       onOpenChange={(open) => {
@@ -81,7 +83,7 @@ export function AddShortcutSheet({
         <button
           type="button"
           onClick={() => window.location.assign(shortcutUrl)}
-          className="w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white active:scale-[0.98] transition-transform duration-100"
+          className="w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white press"
         >
           {favorite.name} 화면으로 이동
         </button>
@@ -90,7 +92,7 @@ export function AddShortcutSheet({
           onClick={onClose}
           /* 글자 버튼. 예전 연회색 글자(흰 면 위 2.6:1)는 읽기 어려워 ink로
              올렸다. 높이 44px 이상(py-3 + 21px). */
-          className="w-full mt-2 py-3 text-body text-ink active:bg-canvas rounded-full"
+          className="press w-full mt-2 py-3 text-body text-ink active:bg-canvas rounded-full"
         >
           나중에 하기
         </button>
