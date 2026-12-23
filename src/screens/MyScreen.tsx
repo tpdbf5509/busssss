@@ -29,7 +29,13 @@ import type { Route } from "@/types/route";
 import { AddShortcutSheet } from "@/components/AddShortcutSheet";
 import { Toggle, TAB_TITLE_CLASS } from "@/components/ui";
 import { showToast } from "@/lib/toastStore";
-import { requestNotificationPermission } from "@/services/alertMonitorService";
+import {
+  currentNotificationPermission,
+  initialNotificationPermission,
+  permissionHelpWhere,
+  requestNotificationPermission,
+} from "@/services/alertMonitorService";
+import { speak, stopSpeaking } from "@/lib/voiceGuide";
 import { supabase } from "@/lib/supabaseClient";
 import type { Favorite } from "@/types";
 import {
@@ -69,8 +75,19 @@ export function MyScreen() {
   const { data: routes } = useAsync(() => fetchAllRoutes(), []);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
-    () => ("Notification" in window ? Notification.permission : "denied")
+    () => initialNotificationPermission()
   );
+
+  // 앱에서는 알림 권한을 비동기로만 알 수 있어 처음 그린 뒤 실제 값으로 바꾼다.
+  useEffect(() => {
+    let cancelled = false;
+    currentNotificationPermission().then((p) => {
+      if (!cancelled) setNotifPermission(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   /**
    * 로그인 관문을 걷어낸 뒤로(App.tsx 참고) 대부분의 사용자는 계정이 없다.
    * 그런 사용자에게 로그아웃 메뉴를 보여주면 누를 수는 있는데 아무 일도
@@ -132,11 +149,9 @@ export function MyScreen() {
 
   const handleNotification = async () => {
     const ok = await requestNotificationPermission();
-    setNotifPermission(
-      ok ? "granted" : "Notification" in window ? Notification.permission : "denied"
-    );
+    setNotifPermission(ok ? "granted" : await currentNotificationPermission());
     if (ok) showToast("알림 권한이 허용되었어요");
-    else showToast("알림 권한이 필요해요. 브라우저 설정에서 허용해 주세요");
+    else showToast(`알림 권한이 필요해요. ${permissionHelpWhere()}`);
   };
 
   const notifPermissionLabel =
@@ -518,16 +533,33 @@ export function MyScreen() {
               }}
             />
 
-            {/* settings.voiceGuide를 실제로 읽어서 동작하는 코드가 아직 없다.
-                켜지는 것처럼 보이면 안 되므로 "준비 중"으로 표시하고 잠근다. */}
+            {/* 음성 안내: 켜면 하차 알림이 울릴 때 내용을 소리 내어 읽는다
+                (lib/voiceGuide, alertMonitorService). 기기가 음성 합성을 지원하지
+                않으면 켜지 않고 알린다. 켤 때 한 번 읽어 보는 건 확인용이면서, iOS가
+                사용자가 누른 순간에만 소리를 허용해서 이때 한 번 열어 둬야 나중에
+                알림이 울릴 때 읽을 수 있기 때문이다. */}
             <SettingToggle
               icon={Volume2}
               label="음성 안내"
-              checked={false}
-              onChange={() => {}}
-              disabled
-              note="준비 중"
+              checked={settings.voiceGuide}
+              onChange={(v) => {
+                if (v) {
+                  if (!speak("음성 안내를 켰어요. 하차 알림이 울리면 읽어 드려요.")) {
+                    showToast("이 기기에서는 음성 안내를 쓸 수 없어요", "error");
+                    return;
+                  }
+                } else {
+                  stopSpeaking();
+                }
+                updateSetting("voiceGuide", v);
+                showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
+              }}
             />
+            {settings.voiceGuide && (
+              <p className="px-4 pb-3 text-caption text-muted">
+                하차 알림이 울릴 때 내용을 소리 내어 읽어 줘요. 기기가 무음이면 들리지 않을 수 있어요.
+              </p>
+            )}
 
             <SettingRow
               icon={MoreHorizontal}

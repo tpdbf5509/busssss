@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@supabase/supabase-js": "^2.57.4",
     "fast-xml-parser": "^4.5.0",
     "leaflet": "^1.9.4",
