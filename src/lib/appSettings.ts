@@ -137,7 +137,7 @@ export function watchSystemTheme(onChange: () => void): () => void {
  * iOS 홈 화면 앱은 이 값을 홈 화면에 추가할 때 읽어서 앱을 다시 추가해야 반영된다
  * (index.html 주석, CLAUDE.md 8장). Safari 탭과 안드로이드는 바로 바뀐다.
  */
-export const THEME_COLOR = { light: "#F7F8FA", dark: "#0B1220" } as const;
+export const THEME_COLOR = { light: "#F7F8FA", dark: "#121212" } as const;
 
 /** theme-color 메타를 모두 같은 값으로 맞춘다(기기 설정용 media 메타도 앱 설정을 따르게). */
 export function applyThemeColor(

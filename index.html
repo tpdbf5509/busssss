@@ -29,7 +29,7 @@
          값으로 바꿔 상태바와 머리글이 한 면으로 이어져 보이게 한다.
          manifest.json의 theme_color(첫 실행 화면용)는 그대로 둔다. -->
     <meta name="theme-color" content="#F7F8FA" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
     <!-- 7단계 다크 모드. 기기 모드에 맞춘 위 두 값은 앱 설정을 읽기 전의 기본이고, 아래 작은
          스크립트와 main.tsx가 앱 설정(끄기 / 켜기 / 기기 설정 따르기)에 맞게 둘을 같은 값으로
          바꾼다. 이 스크립트가 없으면 다크를 켠 사람이 앱을 열 때마다 흰 화면이 한 번 번쩍인다
@@ -45,7 +45,7 @@
           if (dark) document.documentElement.classList.add('dark');
           // 앱 설정이 기기 모드와 다르면 상태바·주소창 색도 앱 설정을 따른다.
           var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#0B1220' : '#F7F8FA');
+          for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#121212' : '#F7F8FA');
         } catch (e) {}
       })();
     </script>
