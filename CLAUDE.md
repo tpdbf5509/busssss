@@ -9,7 +9,7 @@ UI를 만들거나 고치는 작업이면 `DESIGN.md`도 반드시 읽습니다.
 
 - 전주시 버스 앱입니다. 실시간 도착 정보, 노선과 정류장 검색, 즐겨찾기, 하차 알림을 제공합니다.
 - 핵심 목표: **앱을 열자마자 내 정류장에서 내 버스가 몇 분, 몇 정거장 남았는지 보이는 것.**
-- 스택: Vite + React 18 + TypeScript + Tailwind CSS 3 + lucide-react + Pretendard
+- 스택: Vite + React 19 + TypeScript + Tailwind CSS 3 + lucide-react + Pretendard + Astryx(일부 컴포넌트, 아래 5-2장)
 - 백엔드: Supabase (DB 캐시 + Edge Function 프록시)
 - 배포: Vercel (`busssss-rouge.vercel.app`), iPhone 홈 화면 앱(PWA)으로도 씁니다.
 
@@ -97,6 +97,16 @@ public/                manifest.json, sw.js, icons/
 - 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)"), 즐겨찾기·인기 목적지 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 선택한 줄에는 단계(승차 정류장·탑승·정거장 수·하차)와 승차 정류장의 지금 도착 정보를 붙입니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
 - 화면 그리기 예외: 앱 전체와 길찾기 지도는 `ErrorBoundary`(`components/ErrorBoundary.tsx`)로 감쌉니다. 없으면 예외 하나로 앱이 통째로 지워져 하얀 화면만 남습니다(홈 화면 앱 길찾기 위치 허용 직후 실제로 겪음). 앱 전체 화면은 예외 내용을 글자로 보여 줘서 폰 캡처로 원인을 알 수 있습니다. 지도에서 예외가 나면 지도 자리만 안내 글로 바뀌고 목록은 남습니다.
 - 탭 화면(홈·버스·길찾기·마이) 머리글의 검은 제목은 같은 높이입니다. 홈은 "전주시 ▾" 아래, 길찾기는 부제 아래, 버스·마이는 `TAB_TITLE_CLASS`(ui.tsx)로 맞춥니다. 새 탭 화면도 이 규칙을 따릅니다.
+
+## 5-2. Astryx (Meta 디자인 시스템, 일부만 씁니다)
+
+- 쓰는 것: 스위치(`ui.tsx`의 `Toggle`), 스켈레톤(`LoadingSkeleton`), 하단 시트(`AddShortcutSheet`, 누를 때 불러옴), 구간 선택(마이 설정의 다크 모드 끄기·켜기·기기 설정). 나머지(하단 탭, 히어로, 토스트, 시간 선택 상자 등)는 직접 만든 것을 유지합니다. 토스트는 Astryx에 성공 종류와 위쪽 가운데 자리가 없어 바꾸지 않았습니다.
+- 색·모서리·글꼴은 `src/astryxTheme.ts`가 앱 색 변수(`--c-*`)를 가리킵니다. 그래서 다크 모드·색약 모드가 변수만 바꿔 따라옵니다. Astryx 컴포넌트를 더 쓸 때도 새 색을 따로 만들지 말고 이 파일에서 이어 줍니다.
+- 앱 전체를 `AstryxRoot`(`components/AstryxRoot.tsx`)가 감쌉니다. html.dark 클래스를 지켜보다 Astryx 모드를 맞춥니다.
+- CSS 층 순서: `src/styles/layers.css`를 `main.tsx` 맨 위에서 먼저 불러옵니다(`reset, tw-preflight, astryx-base, astryx-theme`). `index.css`에서 Tailwind `@tailwind base`는 `@layer tw-preflight` 안에 있습니다. 층 밖에 두면 Astryx 컴포넌트 모양을 조용히 덮어씁니다. Tailwind 클래스는 층 밖이라 Astryx 값을 이깁니다(크기·모서리를 `className`으로 정해도 됩니다).
+- neutral 테마의 `theme.css`·`fonts.css`(Figtree, 한글 없음)는 불러오지 않습니다.
+- 크기: 첫 화면 JS가 gzip 기준 약 165KB에서 약 355KB로, CSS가 약 8KB에서 약 62KB로 늘었습니다. Astryx 컴포넌트를 늘리기 전에 이 비용을 먼저 봅니다. 하단 시트처럼 늦게 보이는 것은 `lazy`로 부릅니다.
+- Astryx는 베타(0.7.x)이고 React 19 이상이 필요합니다. 올릴 때 `npm run typecheck`, `lint`, `test`, `build`와 마이 화면(설정 서랍, 바로가기 시트)을 라이트·다크 둘 다 확인합니다.
 
 ## 6. 현재 상태 (일부러 꺼 둔 것)
 

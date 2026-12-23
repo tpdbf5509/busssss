@@ -1,0 +1,5 @@
+/* Astryx 계단식 층(cascade layer) 순서. 반드시 가장 먼저 불러와야 한다(main.tsx 첫 줄).
+   번들러가 CSS를 위로 끌어올리면 index.css 안에 적은 순서 선언이 너무 늦게 도착해서,
+   Tailwind 기본 초기화(preflight)가 Astryx 컴포넌트 스타일을 조용히 덮어쓴다.
+   tw-preflight를 가장 낮은 쪽에 두고, 앱의 Tailwind 클래스(층 밖)가 항상 이긴다. */
+@layer reset, tw-preflight, astryx-base, astryx-theme;

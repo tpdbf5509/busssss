@@ -1,4 +1,5 @@
 import { Share, PlusSquare, MapPin } from "lucide-react";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import type { Favorite } from "@/types";
 
 /**
@@ -21,13 +22,21 @@ export function AddShortcutSheet({
     return url.toString();
   })();
 
+  /* Astryx BottomSheet. 어두운 배경, 아래로 끌어 닫기, 바깥 누르기·ESC 닫기를 맡는다.
+     높이는 내용만큼(hug). 위쪽 모서리는 앱의 28px(hero)로 덮어쓴다(Astryx 기본은 20px,
+     앱 Tailwind 클래스가 층 밖이라 이긴다). 열림은 부모가 이 컴포넌트를 그릴 때 정하므로
+     isOpen은 늘 true고, 닫힘은 onClose로 알린다. */
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      {/* 바텀시트: 모서리 28px(hero), sheet 그림자(DESIGN.md 6장). 아이콘은
-          6장 아이콘 타일(40px, 12px, brand-soft + brand 20px). 4단계에서
-          원색(회색·파랑)을 토큰으로 바꿨다. */}
-      <div className="relative bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md shadow-sheet p-6 animate-slide-up">
+    <BottomSheet
+      label={`${favorite.name} 바로가기 추가`}
+      isOpen
+      height="hug"
+      className="rounded-t-hero"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <div className="pb-1">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-10 h-10 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
             <MapPin className="w-5 h-5 text-brand" aria-hidden="true" />
@@ -86,6 +95,6 @@ export function AddShortcutSheet({
           나중에 하기
         </button>
       </div>
-    </div>
+    </BottomSheet>
   );
 }

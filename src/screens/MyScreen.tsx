@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   ChevronRight,
@@ -26,7 +26,7 @@ import { useApp } from "@/store/appContext";
 import { useAsync } from "@/hooks/useAsync";
 import { fetchAllRoutes } from "@/services/routeService";
 import type { Route } from "@/types/route";
-import { AddShortcutSheet } from "@/components/AddShortcutSheet";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Toggle, TAB_TITLE_CLASS } from "@/components/ui";
 import { showToast } from "@/lib/toastStore";
 import {
@@ -42,9 +42,16 @@ import {
   SETTINGS_KEY,
   applyAppearance,
   loadSettings,
+  sanitizeThemeMode,
   type AppSettings,
   type ThemeMode,
 } from "@/lib/appSettings";
+
+/* 바로가기 안내 시트는 Astryx BottomSheet(끌기·움직임·키보드 코드가 커서 약 60KB gzip)를 쓰고
+   즐겨찾기에서 눌러야만 보인다. 첫 화면 로딩을 무겁게 하지 않도록 누를 때 불러온다. */
+const AddShortcutSheet = lazy(() =>
+  import("@/components/AddShortcutSheet").then((m) => ({ default: m.AddShortcutSheet }))
+);
 
 /* 설정 읽기·붙이기는 lib/appSettings로 옮겼다. 앱을 열 때(main.tsx)도 같은
    함수로 붙여, 마이 화면에 들어가지 않아도 큰 글씨·색약 모드가 적용된다. */
@@ -377,10 +384,12 @@ export function MyScreen() {
       </div>
 
       {shortcutFavorite && (
-        <AddShortcutSheet
-          favorite={shortcutFavorite}
-          onClose={() => setShortcutFavorite(null)}
-        />
+        <Suspense fallback={null}>
+          <AddShortcutSheet
+            favorite={shortcutFavorite}
+            onClose={() => setShortcutFavorite(null)}
+          />
+        </Suspense>
       )}
 
       {/* 로그아웃 확인과 도움말은 설정 서랍(z-50) 안에서 연다. 예전에는 둘 다
@@ -632,27 +641,19 @@ function ThemeModeRow({ value, onChange }: { value: ThemeMode; onChange: (mode: 
         <Moon className="w-4.5 h-4.5 shrink-0 text-muted" aria-hidden="true" />
         다크 모드
       </span>
-      <div role="radiogroup" aria-labelledby="theme-mode-label" className="mt-2 flex items-center gap-1.5">
-        {options.map(({ mode, label }) => {
-          const selected = value === mode;
-          return (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(mode)}
-              className={`h-11 min-w-0 flex-1 rounded-tile border flex items-center justify-center gap-1 px-1 text-caption font-semibold whitespace-nowrap select-none touch-manipulation transition-colors ${
-                selected
-                  ? "bg-brand-soft border-brand text-brand"
-                  : "bg-surface border-line text-ink active:bg-canvas"
-              }`}
-            >
-              {selected && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
-              {label}
-            </button>
-          );
-        })}
+      {/* Astryx SegmentedControl. 세 칸이 같은 폭이고 선택 칸이 미끄러지듯 옮겨 간다. 방향키 이동과
+          "선택됨" 읽기는 컴포넌트가 맡는다. 예전 알약 모양의 체크 아이콘은 선택 칸 배경 차이로 대신한다. */}
+      <div className="mt-2">
+        <SegmentedControl
+          label="다크 모드"
+          value={value}
+          layout="hug"
+          onChange={(v) => onChange(sanitizeThemeMode(v))}
+        >
+          {options.map(({ mode, label }) => (
+            <SegmentedControlItem key={mode} value={mode} label={label} />
+          ))}
+        </SegmentedControl>
       </div>
       {value === "dark" && (
         <p className="mt-2 text-caption text-muted">
