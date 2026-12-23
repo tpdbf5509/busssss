@@ -1,4 +1,6 @@
 import { Loader2, AlertTriangle, Inbox, Radio, Clock3, ArrowLeft } from "lucide-react";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Switch } from "@astryxdesign/core/Switch";
 import {
   reliabilityChipKind,
   type ReliabilityChipKind,
@@ -17,10 +19,11 @@ import {
  */
 export const TAB_TITLE_CLASS = "self-end mb-[0.4375rem] text-title text-ink";
 
+/* 로딩 자리 표시. Astryx Skeleton을 쓴다(반짝임 움직임과 "움직임 줄이기" 설정 대응이 들어 있다).
+   크기와 모서리는 예전처럼 호출하는 쪽의 Tailwind 클래스가 정한다(층 밖이라 Astryx 값을 이긴다).
+   기본 모서리는 예전 rounded-xl(12px)과 같은 element(12px). */
 export function LoadingSkeleton({ className = "" }: { className?: string }) {
-  return (
-    <div className={`animate-pulse bg-line rounded-xl ${className}`} />
-  );
+  return <Skeleton radius={2} className={className} />;
 }
 
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
@@ -76,29 +79,9 @@ export function Toggle({
    *  이게 없으면 "스위치, 꺼짐"만 읽혀 무엇을 켜는지 알 수 없었다(5단계). */
   label?: string;
 }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      /* 꺼짐 색: 예전 연회색은 맞는 토큰이 없어 0단계에서 남겨 뒀다.
-         4단계에서 faint로 바꾼다. 흰 카드 위 대비가 1.5:1에서 2.6:1로 올라
-         꺼진 스위치의 테두리가 더 잘 보인다(line은 너무 옅어 흰 손잡이가 묻힌다).
-         켜짐은 brand(8장). 스위치는 높이 24px라 ::before로 위아래 10px씩
-         넓혀 누르는 영역 44px. */
-      onClick={() => onChange(!checked)}
-      className={`relative w-11 h-6 shrink-0 rounded-full transition-colors before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2.5 ${
-        checked ? "bg-brand-fill" : "bg-faint"
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow-sm transition-transform ${
-          checked ? "translate-x-5" : "translate-x-0"
-        }`}
-      />
-    </button>
-  );
+  /* Astryx Switch. 이름은 화면에 보이지 않고(isLabelHidden) 읽기 프로그램에만 읽힌다. 켜짐 색은
+     테마의 accent(= 앱 brand-fill), 꺼짐 틀은 control 테두리(= 앱 faint)로 이어 두었다(astryxTheme). */
+  return <Switch label={label ?? "스위치"} isLabelHidden value={checked} onChange={(v) => onChange(v)} />;
 }
 
 /* ArrivalBadge(도착 분 배지)는 0단계에서 "쓰이지 않지만 지우지 않고 색만 토큰으로

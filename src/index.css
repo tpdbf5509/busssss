@@ -4,7 +4,17 @@
    출처(same-origin) 자산이라 서비스워커 런타임 캐싱도 그대로 적용된다. */
 @import "pretendard/dist/web/variable/pretendardvariable.css";
 
-@tailwind base;
+/* Astryx(하단 시트·스위치·토스트·스켈레톤·구간 선택). 층 순서는 layers.css가 먼저 정한다.
+   색은 astryxTheme.ts가 앱 색 변수로 잇는다. neutral 테마의 theme.css·fonts.css(Figtree,
+   한글 없음)는 쓰지 않는다. 앱 글꼴은 위 Pretendard다. */
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+
+/* Tailwind 기본 초기화는 층 안에 넣어 Astryx보다 약하게 한다. 층 밖이면 Astryx 컴포넌트의
+   버튼·입력 모양을 조용히 덮어쓴다. 컴포넌트와 유틸리티는 층 밖에 둬서 앱 클래스가 이긴다. */
+@layer tw-preflight {
+  @tailwind base;
+}
 @tailwind components;
 @tailwind utilities;
 
