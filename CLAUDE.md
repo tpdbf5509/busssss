@@ -137,7 +137,7 @@ public/                manifest.json, sw.js, icons/
 
 - 안전영역은 `index.css`의 유틸리티를 씁니다: 위쪽 `pt-safe-0`(머리글), `top-safe-4`(바로보기 안내 띠), `top-safe-16`(토스트), 아래쪽 `pb-nav-safe`(하단 탭), `pb-nav-clear`(스크롤 영역 끝). 예전 `pt-safe-16`/`pt-safe-14`는 쓰는 곳이 없어져 5단계에서 지웠습니다.
 - **`env(safe-area-inset-bottom)`을 `min()`/`max()` 안에 넣지 않습니다.** iOS standalone에서 값이 비정상적으로 커집니다. 하단은 `pb-nav-safe`(홈 화면 앱 여부로 분기한 고정값)를 씁니다. 홈 화면 앱 여부는 display-mode와 `html.ios-standalone`(`main.tsx`가 `navigator.standalone`으로 붙임) 두 가지로 가립니다. display-mode만으로는 실기기에서 맞지 않은 적이 있습니다.
-- **상태바 방식은 `default`입니다**(`index.html`). iOS 26 홈 화면 앱은 세로 길이를 상태바 높이만큼 짧게 잡습니다. `black-translucent`면 화면 맨 아래 47pt에 앱이 그릴 수 없는 흰 띠가 생기고, CSS로는 고칠 수 없습니다(PR #23 실기기 조사). 상태바 줄 색은 `theme-color`(canvas와 같은 값)입니다. 이 설정을 바꾸면 홈 화면 앱을 다시 추가해야 반영됩니다.
+- **상태바 방식은 `default`입니다**(`index.html`). iOS 26 홈 화면 앱은 세로 길이를 상태바 높이만큼 짧게 잡습니다. `black-translucent`면 화면 맨 아래 47pt에 앱이 그릴 수 없는 흰 띠가 생기고, CSS로는 고칠 수 없습니다(PR #23 실기기 조사). 상태바 줄 색은 `theme-color`(canvas와 같은 값)입니다. 이 설정을 바꾸면 홈 화면 앱을 다시 추가해야 반영됩니다. `theme-color` meta는 `media` 조건 없이 하나만 둡니다. 라이트·다크 두 개로 나눴을 때 상태바 줄이 순수 흰색으로 칠해진 일이 있습니다(실기기 캡처, 원인은 추정). 다크 색은 스크립트와 `applyThemeColor`가 그 하나를 바꿉니다.
 - 핀치 확대는 `touch-action`으로 막혀 있습니다. 앱 셸이 `position: fixed`라 확대하면 화면이 깨지기 때문입니다.
 - 레이아웃을 바꾸면 Safari 탭과 홈 화면 앱 두 가지에서 모두 확인해야 합니다. 직접 확인할 수 없으면 사용자에게 확인을 요청합니다.
 
