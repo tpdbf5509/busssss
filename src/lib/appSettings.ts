@@ -9,6 +9,7 @@
  */
 
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { syncStatusBarColor } from "@/lib/statusBarTint";
 import {
   DEFAULT_EVENING,
   DEFAULT_MORNING,
@@ -158,6 +159,8 @@ export function applyAppearance(s: AppSettings): void {
   const dark = resolveDark(s.themeMode, systemPrefersDark());
   applySettings(document.documentElement, s, dark);
   applyThemeColor(document, dark);
+  // 서랍이 열린 채 다크 모드를 바꾸면 위 줄이 열린 배경의 어두움을 잃지 않게 다시 겹친다.
+  syncStatusBarColor();
   applySystemBars(dark);
 }
 
