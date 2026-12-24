@@ -225,7 +225,7 @@ async function showBrowserNotification(title: string, body: string) {
   try {
     new Notification(title, {
       body,
-      icon: "/favicon.ico",
+      icon: `${import.meta.env.BASE_URL}icons/bus_stop_icon_192x192.png`,
       tag: "bus-dropoff",
       requireInteraction: true,
     });

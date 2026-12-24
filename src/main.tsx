@@ -49,6 +49,6 @@ createRoot(document.getElementById('root')!).render(
 // 오래된 파일을 붙잡을 위험만 있어 등록하지 않는다.
 if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
   });
 }

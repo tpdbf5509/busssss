@@ -1,0 +1,55 @@
+name: 웹 앱 배포 (GitHub Pages)
+
+# Vercel 계정이 막혔을 때를 위한 두 번째 웹 주소입니다.
+# 주소: https://tpdbf5509.github.io/busssss/
+# Vercel 배포와 아이폰 앱 빌드(ios.yml)에는 영향을 주지 않습니다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포가 겹치면 마지막 것만 올립니다.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # 저장소 주소 아래(/busssss/)에서 열리므로 화면 파일 경로의 맨 앞을 맞춥니다.
+  VITE_BASE: /${{ github.event.repository.name }}/
+  # 키는 코드에 넣지 않고 저장소 변수(Settings > Secrets and variables > Actions > Variables)에서 읽습니다.
+  # 변수가 없으면 임시 값으로 빌드합니다. 화면은 뜨지만 버스 정보는 비어 있습니다.
+  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'placeholder' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # 주소에 없는 화면(예: 새로고침한 하위 주소)도 앱이 열리도록 index.html을 404.html로도 둡니다.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
