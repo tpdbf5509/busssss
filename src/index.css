@@ -10,6 +10,9 @@
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 
+/* 움직임 변수와 클래스(모션 지침). */
+@import "./styles/motion.css";
+
 /* Tailwind 기본 초기화는 층 안에 넣어 Astryx보다 약하게 한다. 층 밖이면 Astryx 컴포넌트의
    버튼·입력 모양을 조용히 덮어쓴다. 컴포넌트와 유틸리티는 층 밖에 둬서 앱 클래스가 이긴다. */
 @layer tw-preflight {
@@ -230,24 +233,18 @@
   }
 }
 
-/* slide-up / slide-down 키프레임과 .animate-slide-* 클래스는 tailwind.config.js의
-   animation·keyframes와 값이 같은 중복이라 5단계 정리에서 여기서 지웠다.
-   tailwind가 같은 이름으로 만든다. */
-
-/* B2. 정류장 타임라인에 버스 배지가 나타날 때 쓰는 상태 전달용 전환(장식용 아님) */
+/* B2. 정류장 타임라인에 버스 배지가 나타날 때 쓰는 상태 전달용 전환(장식용 아님).
+   예전에는 0.6에서 1을 넘겼다 돌아오는 튕김 곡선이었다. 모션 지침이 반동을 금지해
+   팝업과 같은 크기(96%)·시간(250ms)으로 바꿨다. */
 @keyframes stop-badge-in {
   from {
-    transform: scale(0.6);
+    transform: scale(0.96);
     opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
   }
 }
 
 .animate-stop-badge-in {
-  animation: stop-badge-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: stop-badge-in var(--motion-normal) var(--ease-enter);
 }
 
 /* 큰 글씨 */

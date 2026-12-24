@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { useArrivalInfo } from "@/hooks/useArrivalInfo";
+import { AppHeader } from "@/components/AppHeader";
+import { Overlay } from "@/components/Overlay";
 import { HeroArrivalCard, HeroEmptyCard } from "@/components/HeroArrivalCard";
 import { triggerArrivalRefresh } from "@/services/arrivalService";
 import type { Favorite } from "@/types";
@@ -34,14 +36,12 @@ import { isSettled } from "@/lib/asyncStatus";
    hover는 모바일에 없고 iOS에서는 탭 후 상태가 남아 카드가 눌린 채로
    보이는 문제가 있다. 그래서 hover를 쓰지 않고 active만 쓴다.
    touch-manipulation은 더블탭 확대를 끄고 탭 반응 지연(300ms)을 없앤다. */
-const PRESSABLE =
-  "select-none touch-manipulation transition-transform duration-100 " +
-  "active:scale-[0.98]";
+const PRESSABLE = "select-none touch-manipulation press";
 
 /* 한 카드 안에 쌓인 행을 누를 때 쓰는 클래스. 행이 줄어들면 위아래 이웃
    행과 경계가 어긋나 보여서, 크기 대신 배경색만 바꾼다(아래 목록 주석 참고). */
 const ROW_PRESSABLE =
-  "select-none touch-manipulation transition-colors duration-75 active:bg-canvas";
+  "select-none touch-manipulation press-row active:bg-canvas";
 
 /* 읽지 않은 알림 표시를 다시 읽는 간격. 알림 화면(AlertScreen)과 같은 5초다.
    하차 알람 기록은 알람이 울린 뒤에 저장되므로, 알람 이벤트만 듣고 읽으면
@@ -235,6 +235,8 @@ function FavoriteArrivalInfo({
  * 헤더는 4단계에서 같은 얇은 헤더로 맞춘다.
  *
  * 높이는 안전영역 + 3.5rem(56px). rem이라 큰 글씨에서 글자와 함께 커진다.
+ * 예전에는 스크롤하면 내용과 함께 올라가 사라졌다. 이제 위에 붙어 있고, 내리면
+ * 로고와 버튼이 작아진다(components/AppHeader, 모션 지침 3.4).
  */
 function HomeHeader({
   region,
@@ -274,45 +276,42 @@ function HomeHeader({
     PRESSABLE;
 
   return (
-    <header className="bg-canvas px-5 pt-safe-0 shrink-0">
-      <div className="h-14 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={onRegion}
-            /* 글자 한 줄(18px)짜리 버튼이라 투명한 ::before로 위아래 13px씩
-               넓혀 누르는 영역을 44px로 만든다. 보이는 모양은 그대로다. */
-            className="relative flex items-center gap-0.5 text-caption text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-[13px]"
-          >
-            {region}
-            <ChevronDown className="w-3 h-3" aria-hidden="true" />
-          </button>
-          <h1 className="text-title text-ink">BUS STOP</h1>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={onSearch} aria-label="검색" className={circle}>
-            <Search className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={onAlerts}
-            aria-label={hasUnread ? "알림, 읽지 않은 알림이 있어요" : "알림"}
-            className={circle}
-          >
-            <Bell className="w-5 h-5" />
-            {/* 안 읽은 알림 표시. 8px 빨간 점을 종 아이콘 오른쪽 위에 걸친다.
-                흰 테두리로 아이콘 선과 떼어 놓는다. */}
-            {hasUnread && (
-              <span
-                aria-hidden="true"
-                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-danger ring-2 ring-surface"
-              />
-            )}
-          </button>
-        </div>
+    <AppHeader rowClass="justify-between gap-3">
+      <div className="app-header-title min-w-0">
+        <button
+          type="button"
+          onClick={onRegion}
+          /* 글자 한 줄(18px)짜리 버튼이라 투명한 ::before로 위아래 13px씩
+             넓혀 누르는 영역을 44px로 만든다. 보이는 모양은 그대로다. */
+          className="press relative flex items-center gap-0.5 text-caption text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-[13px]"
+        >
+          {region}
+          <ChevronDown className="w-3 h-3" aria-hidden="true" />
+        </button>
+        <h1 className="text-title text-ink">BUS STOP</h1>
       </div>
-    </header>
+      <div className="app-header-icon app-header-icon-end flex items-center gap-2 shrink-0">
+        <button type="button" onClick={onSearch} aria-label="검색" className={circle}>
+          <Search className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={onAlerts}
+          aria-label={hasUnread ? "알림, 읽지 않은 알림이 있어요" : "알림"}
+          className={circle}
+        >
+          <Bell className="w-5 h-5" />
+          {/* 안 읽은 알림 표시. 8px 빨간 점을 종 아이콘 오른쪽 위에 걸친다.
+              흰 테두리로 아이콘 선과 떼어 놓는다. */}
+          {hasUnread && (
+            <span
+              aria-hidden="true"
+              className="absolute top-2 right-2 w-2 h-2 rounded-full bg-danger ring-2 ring-surface"
+            />
+          )}
+        </button>
+      </div>
+    </AppHeader>
   );
 }
 
@@ -469,14 +468,14 @@ export function HomeScreen({
                   <button
                     type="button"
                     onClick={() => setEditMode((v) => !v)}
-                    className="relative px-2 text-body text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-[3px] before:-inset-y-3"
+                    className="press relative px-2 text-body text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-[3px] before:-inset-y-3"
                   >
                     {editing ? "완료" : "편집"}
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate("my")}
-                    className="relative px-2 text-body text-brand select-none touch-manipulation active:opacity-70 before:content-[''] before:absolute before:-inset-x-[3px] before:-inset-y-3"
+                    className="press relative px-2 text-body text-brand select-none touch-manipulation active:opacity-70 before:content-[''] before:absolute before:-inset-x-[3px] before:-inset-y-3"
                   >
                     전체보기
                   </button>
@@ -637,7 +636,7 @@ export function HomeScreen({
                               }}
                               aria-label={fav.pinned ? "내 정류장 고정 해제" : "내 정류장으로 고정"}
                               aria-pressed={!!fav.pinned}
-                              className={`relative w-7 h-7 rounded-full flex items-center justify-center touch-manipulation transition-transform active:scale-90 before:content-[''] before:absolute before:-inset-2 ${
+                              className={`relative w-7 h-7 rounded-full flex items-center justify-center touch-manipulation press before:content-[''] before:absolute before:-inset-2 ${
                                 fav.pinned ? "bg-brand-soft text-brand" : "bg-canvas text-faint"
                               }`}
                             >
@@ -654,7 +653,7 @@ export function HomeScreen({
                               showToast("삭제했어요");
                             }}
                             aria-label={`${title} 즐겨찾기 삭제`}
-                            className="relative w-7 h-7 rounded-full bg-danger text-white flex items-center justify-center touch-manipulation transition-transform active:scale-90 before:content-[''] before:absolute before:-inset-2"
+                            className="relative w-7 h-7 rounded-full bg-danger text-white flex items-center justify-center touch-manipulation press before:content-[''] before:absolute before:-inset-2"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -735,45 +734,38 @@ export function HomeScreen({
           이미 남기므로 여기는 1.25rem(20px)만 둔다. */}
       <div className="h-5 shrink-0" />
 
-      {regionUnderDevOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/40"
+      <Overlay
+        open={regionUnderDevOpen}
+        variant="sheet"
+        onDismiss={() => setRegionUnderDevOpen(false)}
+        scrimClass="bg-black/40"
+        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md shadow-sheet p-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)]"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-title text-ink">지역 설정</h2>
+          <button
+            type="button"
             onClick={() => setRegionUnderDevOpen(false)}
-          />
-          <div
-            className="relative bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md shadow-sheet p-6 animate-slide-up"
-            style={{
-              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)",
-            }}
+            aria-label="닫기"
+            /* 보이는 크기 36px, ::before로 사방 4px 더해 누르는 영역 44px. */
+            className={`relative p-2 rounded-full text-muted active:bg-canvas before:content-[''] before:absolute before:-inset-1 ${PRESSABLE}`}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-title text-ink">지역 설정</h2>
-              <button
-                type="button"
-                onClick={() => setRegionUnderDevOpen(false)}
-                aria-label="닫기"
-                /* 보이는 크기 36px, ::before로 사방 4px 더해 누르는 영역 44px. */
-                className={`relative p-2 rounded-full text-muted active:bg-canvas before:content-[''] before:absolute before:-inset-1 ${PRESSABLE}`}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-body text-muted">
-              이 기능은 현재 개발 중입니다.
-              <br />
-              향후 업데이트에서 이용하실 수 있습니다.
-            </p>
-            <button
-              type="button"
-              onClick={() => setRegionUnderDevOpen(false)}
-              className={`mt-6 w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white ${PRESSABLE}`}
-            >
-              확인
-            </button>
-          </div>
+            <X className="w-5 h-5" />
+          </button>
         </div>
-      )}
+        <p className="text-body text-muted">
+          이 기능은 현재 개발 중입니다.
+          <br />
+          향후 업데이트에서 이용하실 수 있습니다.
+        </p>
+        <button
+          type="button"
+          onClick={() => setRegionUnderDevOpen(false)}
+          className={`mt-6 w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white ${PRESSABLE}`}
+        >
+          확인
+        </button>
+      </Overlay>
     </div>
   );
 }

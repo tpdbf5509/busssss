@@ -44,7 +44,7 @@ export function AppCrashScreen({ error }: { error: Error }) {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="select-none touch-manipulation mt-5 min-h-11 px-5 rounded-full bg-brand-fill text-body-strong text-white active:bg-brand-fill-deep"
+        className="press select-none touch-manipulation mt-5 min-h-11 px-5 rounded-full bg-brand-fill text-body-strong text-white active:bg-brand-fill-deep"
       >
         다시 불러오기
       </button>

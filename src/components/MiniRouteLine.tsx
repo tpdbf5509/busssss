@@ -83,11 +83,17 @@ export function MiniRouteLine({
           {/* 지나온 구간: 버스 왼쪽 흰 실선. "+N"이 있으면 그 자리는 비운다.
               기점 대기면 지나온 구간이 없어 그리지 않는다. */}
           {overflow === 0 && !atOrigin && busX && (
+            /* 길이(width)를 바꾸지 않고, 꽉 찬 선을 왼쪽으로 밀어 넣어 보이는 만큼만 남긴다. */
             <span
               aria-hidden="true"
-              className="absolute left-0 h-0.5 bg-white -translate-y-1/2 transition-[width] duration-400 ease-out"
-              style={{ top: "50%", width: busX }}
-            />
+              className="absolute inset-x-0 h-0.5 overflow-hidden -translate-y-1/2"
+              style={{ top: "50%" }}
+            >
+              <span
+                className="block h-full w-full bg-white transition-transform duration-medium ease-move"
+                style={{ transform: `translateX(calc(${busX} - 100%))` }}
+              />
+            </span>
           )}
         </>
       )}
@@ -126,14 +132,21 @@ export function MiniRouteLine({
         </span>
       )}
 
-      {/* 버스 마커: 흰 원 24px + brand Bus. 위치가 바뀌면 400ms 동안 옮겨 간다. */}
+      {/* 버스 마커: 흰 원 24px + brand Bus. 위치가 바뀌면 300ms 동안 옮겨 간다. 노선도와 폭이
+          같은 투명한 상자를 옮긴다. transform의 %는 자기 폭 기준이라, 이래야 노드 위치 계산이
+          그대로 맞는다. */}
       {busX && (
         <span
           aria-hidden="true"
-          className="absolute w-6 h-6 rounded-full bg-white flex items-center justify-center transition-[left] duration-400 ease-out"
-          style={centerAt(busX)}
+          className="absolute inset-0 transition-transform duration-medium ease-move"
+          style={{ transform: `translateX(${busX})` }}
         >
-          <Bus className="w-3.5 h-3.5 text-brand" />
+          <span
+            className="absolute w-6 h-6 rounded-full bg-white flex items-center justify-center"
+            style={centerAt("0px")}
+          >
+            <Bus className="w-3.5 h-3.5 text-brand" />
+          </span>
         </span>
       )}
     </span>

@@ -52,7 +52,7 @@ export function BottomNav({
               aria-current={isActive ? "page" : undefined}
               /* 칸 전체(약 88×64px)가 누르는 영역이다. hover 없이 active만 쓴다.
                  글자 라벨은 화면에서 빼고(아래 sr-only) 아이콘만 보인다. */
-              className="flex items-center justify-center select-none touch-manipulation transition-transform duration-100 active:scale-[0.98]"
+              className="flex items-center justify-center select-none touch-manipulation press"
             >
               {/* 활성 탭은 아이콘 뒤에 60×44px 알약을 깐다. 색만으로 구분하지
                   않도록 알약 모양과 aria-current도 함께 쓴다. 아이콘 26px,
