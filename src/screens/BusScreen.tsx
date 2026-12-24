@@ -11,6 +11,7 @@ import { LoadingSkeleton, ErrorState, EmptyState, ReliabilityTag, BackButton, Se
 import { AppHeader } from "@/components/AppHeader";
 import { Overlay } from "@/components/Overlay";
 import { ScreenStack } from "@/components/ScreenStack";
+import { LongList } from "@/components/LongList";
 import type { ReliabilityState } from "@/lib/reliability";
 import { arrivalMinutesFromSeconds } from "@/lib/formatArrival";
 import { showToast } from "@/lib/toastStore";
@@ -161,12 +162,16 @@ export function BusScreen({
       };
     }, [query, searchTab]);
 
-  const filtered = routes?.filter(
-    (r) =>
-      (r.name ?? "").includes(query) ||
-      (r.number ?? "").includes(query) ||
-      (r.start ?? "").includes(query) ||
-      (r.end ?? "").includes(query)
+  const filtered = useMemo(
+    () =>
+      routes?.filter(
+        (r) =>
+          (r.name ?? "").includes(query) ||
+          (r.number ?? "").includes(query) ||
+          (r.start ?? "").includes(query) ||
+          (r.end ?? "").includes(query)
+      ),
+    [routes, query],
   );
   const isFavorited = (routeId: string) =>
     state.favorites.some((f) => f.type === "route" && f.refId === routeId);
@@ -377,7 +382,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                  으로 맞춘다 — 홈의 독립 카드는 개수가 적고 각각이 목적지라서
                  다른 문법을 쓴다. */
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
-                {filtered.map((route) => (
+                <LongList items={filtered}>
+                  {(route) => (
                   <div
                     key={`${route.id}-${route.number}`}
                     role="button"
@@ -446,7 +452,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                       />
                     </button>
                   </div>
-                ))}
+                  )}
+                </LongList>
               </div>
             )}
           </>
@@ -480,7 +487,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
             )}
             {stationStatus === "success" && stations.length > 0 && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
-                {stations.map((station) => (
+                <LongList items={stations}>
+                  {(station) => (
                   <div
                     key={station.id}
                     role="button"
@@ -520,7 +528,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                       />
                     </button>
                   </div>
-                ))}
+                  )}
+                </LongList>
               </div>
             )}
           </>

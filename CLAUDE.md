@@ -34,7 +34,7 @@ src/
   App.tsx              탭 전환, 딥링크(?favorite=), 하차 알람 모달
   screens/             Home, Bus(정류장·노선 상세 포함), Route(길찾기), Alert(홈 헤더 벨로 들어감), My, Card(숨김), Auth(미사용)
   components/          HeroArrivalCard·MiniRouteLine(홈 히어로), BottomNav(떠 있는 4탭), Toast,
-                       ScreenStack(화면 전환), Overlay(서랍·시트·팝업), AppHeader(접히는 헤더),
+                       ScreenStack(화면 전환), LongList(보이는 줄만 그리는 긴 목록), Overlay(서랍·시트·팝업), AppHeader(접히는 헤더),
                        ui.tsx(공통: 스켈레톤, 빈 상태, 신뢰도 칩, 토글, 뒤로 가기), RegionModal(미사용)
   hooks/               useArrivalInfo(20초 폴링), useBusLocations(15초), useDropoffAlertMonitor, useTodayTimetable(오늘 배차시간표, 폴링 없음)
   services/            arrivalService(캐시·검증), routeService, directRouteService(길찾기 직행 경로), stationService, alertMonitorService(하차 알림 20초 감시·기록), timetableService(ITS 시간표 노선당 하루 한 번 저장)
@@ -129,6 +129,7 @@ public/                manifest.json, sw.js, icons/
 - **`setInterval`, 이벤트 리스너는 반드시 정리(cleanup)합니다.**
 - **색은 토큰만 씁니다**(7단계부터 모든 토큰이 CSS 변수라 다크 모드가 변수만 바꿔 동작한다. 새 색은 `index.css`의 `:root`와 `html.dark`에 함께 정하고 `node scripts/contrast-check.mjs`로 대비를 계산한다. **흰 글자가 올라가는 파란 면은 `bg-brand-fill`, 파란 글자·아이콘·테두리는 `brand`** — 다크에서 `brand`만 밝아진다)(`brand`, `brand-fill`, `canvas`, `surface`, `line`, `ink`, `muted`, `faint`, `pending`, `live`(글자)·`live-icon`(아이콘)·`live-bright`(점), `delay`, `route-main`, `route-branch`, `danger`, `star`, `DESIGN.md` 4장). `slate-*`, `blue-*` 같은 원시 색을 새로 쓰지 않습니다. 색약 모드 대체 색은 `index.css`의 토큰 클래스 규칙에 겁니다. 색을 바꾸면 `scripts/contrast-check.mjs`(라이트·다크·색약 네 조합, 값은 `index.css`에서 읽음)로 대비를 다시 계산합니다.
 - **모바일 기준입니다.** hover 스타일을 쓰지 않고 `active:`만 씁니다. 누르는 요소는 44×44px 이상입니다.
+- **수백 줄이 될 수 있는 목록은 `LongList`로 그립니다**(노선 454개, 정류장 약 2,600개). 전부 그리면 아이폰에서 탭 전환이 0.5초쯤 멈춥니다. 속도를 확인할 때도 운영과 같은 개수의 데이터를 넣습니다(`DESIGN.md` 12장 "탭 반응 지연").
 - **화면이 흔들리지 않게 합니다.** 바뀌는 숫자에는 `tabular-nums`, 로딩·값·오류 상태는 같은 높이를 씁니다.
 - **움직임은 `src/styles/motion.css`의 변수와 클래스만 씁니다**(`DESIGN.md` 6장 "움직임"). 버튼은 `press`, 한 카드 안의 행은 `press-row`, 서랍·시트·팝업은 `Overlay`, 화면 전환은 `ScreenStack`, 헤더는 `AppHeader`입니다. `transition-all`과 화면마다 직접 쓴 시간·곡선은 쓰지 않습니다. 시간을 바꾸면 `lib/motion.ts`의 `MOTION_MS`도 함께 바꿉니다.
 - **화면 안에 `fixed` 요소를 직접 그리지 않습니다.** 화면 전환 층(`ScreenStack`)이 움직일 때 함께 밀립니다. `Overlay`를 쓰면 `#overlay-root`에 그려집니다. 새 스크롤 상자에는 `data-scroll-root`를 붙여야 헤더 접기와 "맨 위로"가 동작합니다.

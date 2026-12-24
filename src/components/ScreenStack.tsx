@@ -66,8 +66,18 @@ export function ScreenStack({
 
   useEffect(() => {
     if (leaving.length === 0) return;
-    const id = setTimeout(() => setLeaving([]), MOTION_MS.medium + 20);
-    return () => clearTimeout(id);
+    /* 새 화면이 실제로 한 번 그려진 다음부터 잰다. 여기서 바로 재면, 그리기가 오래 걸린
+       기기에서는 움직임이 시작되기도 전에 시간이 다 돼 화면이 뚝 바뀐다. */
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        timer = setTimeout(() => setLeaving([]), MOTION_MS.medium + 20);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [leaving]);
 
   /* 늘 순서대로 놓는다. 층의 앞뒤가 DOM에서 바뀌면 브라우저가 움직임과 스크롤을 처음부터 다시

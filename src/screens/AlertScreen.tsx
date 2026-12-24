@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Bell,
   Plus,
@@ -23,6 +23,7 @@ import { fetchBusLocations } from "@/services/busLocationService";
 import { Toggle, LoadingSkeleton, BackButton } from "@/components/ui";
 import { AppHeader } from "@/components/AppHeader";
 import { Overlay } from "@/components/Overlay";
+import { LongList } from "@/components/LongList";
 import { showToast } from "@/lib/toastStore";
 import { indexOfStopByOrder, maxStopsBefore } from "@/lib/stopPosition";
 import { getRouteCategory, isMainRoute } from "@/lib/routeCategory";
@@ -456,14 +457,17 @@ function AddAlertModal({
     [selectedRoute?.id]
   );
 
-  const filteredRoutes =
-    routes?.filter(
-      (r) =>
-        (r.name ?? "").includes(query) ||
-        (r.number ?? "").includes(query) ||
-        (r.start ?? "").includes(query) ||
-        (r.end ?? "").includes(query)
-    ) ?? [];
+  const filteredRoutes = useMemo(
+    () =>
+      routes?.filter(
+        (r) =>
+          (r.name ?? "").includes(query) ||
+          (r.number ?? "").includes(query) ||
+          (r.start ?? "").includes(query) ||
+          (r.end ?? "").includes(query)
+      ) ?? [],
+    [routes, query],
+  );
 
   // 순번(order)이 아니라 정류장 목록에서의 위치로 계산해야 한다. 순번에는
   // 구멍이 있어서 "순번 - 1"이 실제 앞선 정거장 수와 다르다(stopPosition.ts 참고).
@@ -576,7 +580,8 @@ function AddAlertModal({
             )}
             {routesStatus === "success" && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line max-h-[50vh] overflow-y-auto">
-                {filteredRoutes.map((route) => {
+                <LongList items={filteredRoutes}>
+                  {(route) => {
                   const isMain = isMainRoute(route.name);
                   return (
                   <button
@@ -609,7 +614,8 @@ function AddAlertModal({
                     <ChevronRight className="w-4 h-4 text-faint" aria-hidden="true" />
                   </button>
                   );
-                })}
+                  }}
+                </LongList>
                 {filteredRoutes.length === 0 && (
                   <p className="text-body text-muted text-center py-8">검색 결과가 없어요</p>
                 )}

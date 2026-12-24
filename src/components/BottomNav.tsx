@@ -1,3 +1,4 @@
+import { startTransition, useState } from "react";
 import { Bus, Home, Navigation, User } from "lucide-react";
 
 export type TabId = "home" | "bus" | "route" | "alert" | "my";
@@ -28,6 +29,16 @@ export function BottomNav({
   active: TabId;
   onChange: (id: TabId) => void;
 }) {
+  /* 누른 탭은 새 화면을 다 그릴 때까지 기다리지 않고 바로 켠다. 화면 그리기는 급하지 않은
+     일(startTransition)로 넘겨, 버튼이 먼저 반응하고 그리는 중에도 다른 탭을 누를 수 있다. */
+  const [shown, setShown] = useState(active);
+  const [lastActive, setLastActive] = useState(active);
+  if (lastActive !== active) {
+    // 탭이 아닌 길(홈의 검색 버튼, 알림의 뒤로 가기)로 바뀐 경우도 따라간다.
+    setLastActive(active);
+    setShown(active);
+  }
+
   return (
     // 하단 안전영역은 pb-nav-safe(index.css)가 담당한다. env()를 쓰지 않는
     // 이유는 그쪽 주석 참고 — iOS standalone PWA에서 값이 부풀어 오른다.
@@ -43,12 +54,15 @@ export function BottomNav({
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = active === tab.id;
+          const isActive = shown === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => onChange(tab.id)}
+              onClick={() => {
+                setShown(tab.id);
+                startTransition(() => onChange(tab.id));
+              }}
               aria-current={isActive ? "page" : undefined}
               /* 칸 전체(약 88×64px)가 누르는 영역이다. hover 없이 active만 쓴다.
                  글자 라벨은 화면에서 빼고(아래 sr-only) 아이콘만 보인다. */

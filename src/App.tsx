@@ -40,6 +40,9 @@ function AppContent() {
   const [quickViewBanner, setQuickViewBanner] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const deepLinkHandledRef = useRef(false);
+  /* 마지막으로 가려고 한 탭. 새 화면을 그리는 동안에는 tab이 아직 예전 값이라, 빠르게 버스 →
+     홈을 누르면 "이미 보고 있는 탭"으로 잘못 알고 버스로 가 버린다. */
+  const wantedTabRef = useRef<TabId>("home");
 
   useDropoffAlertMonitor();
 
@@ -73,6 +76,7 @@ function AppContent() {
     } else {
       setPendingRouteId(fav.refId);
     }
+    wantedTabRef.current = "bus";
     setTab("bus");
     document.title = `${fav.name} - BUS STOP`;
     setQuickViewBanner(fav.name);
@@ -110,15 +114,16 @@ function AppContent() {
 
   const handleTabChange = (nextTab: TabId) => {
     // 이미 보고 있는 탭을 다시 누르면 그 화면을 맨 위로 올린다(모션 지침 3.5).
-    if (nextTab === tab) {
+    if (nextTab === wantedTabRef.current) {
       if (mainRef.current) scrollScreenToTop(mainRef.current);
       return;
     }
     // 다른 탭에서 돌아오면 화면이 새로 그려져 도착 정보와 설정을 새로 불러온다. 예전에는 홈에
     // key를 바꿔 다시 그리게 했는데, 전환 도중 되돌아올 때 화면이 끊겨서 뺐다.
-    if (nextTab === "alert" && tab !== "alert") {
-      setAlertReturnTab(tab);
+    if (nextTab === "alert") {
+      setAlertReturnTab(wantedTabRef.current);
     }
+    wantedTabRef.current = nextTab;
     setTab(nextTab);
   };
 
