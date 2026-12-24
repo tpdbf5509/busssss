@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMotionState, usePresent } from "@/hooks/usePresence";
 import { MOTION_MS } from "@/lib/motion";
+import { pushStatusBarScrim, scrimAlpha } from "@/lib/statusBarTint";
 
 /** 앱 껍데기(App.tsx) 안의 자리. 화면 전환으로 움직이는 층 안에 두면 fixed가 그 층을 따라 밀린다. */
 export const OVERLAY_ROOT_ID = "overlay-root";
@@ -54,6 +55,13 @@ function OverlayBody({
 }: OverlayProps) {
   const ref = useRef<HTMLDivElement>(null);
   const state = useMotionState(ref, open);
+
+  // 열려 있는 동안 상태바 줄도 배경과 같은 농도로 어둡게 한다(lib/statusBarTint.ts).
+  // 닫히는 움직임이 시작되면(open=false) 바로 원래 색으로 돌린다.
+  useEffect(() => {
+    if (!open) return;
+    return pushStatusBarScrim(scrimAlpha(scrimClass));
+  }, [open, scrimClass]);
 
   const kept = useRef(children);
   useLayoutEffect(() => {
