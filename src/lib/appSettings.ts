@@ -133,13 +133,13 @@ export function watchSystemTheme(onChange: () => void): () => void {
 }
 
 /**
- * 상태바 줄·브라우저 주소창 색(theme-color). 라이트 값은 index.html과 같은 canvas 색이다.
+ * 상태바 줄·브라우저 주소창 색(theme-color). 라이트 값은 index.html과 같은 canvas 색이다. meta는 하나만 둔다(index.html 주석).
  * iOS 홈 화면 앱은 이 값을 홈 화면에 추가할 때 읽어서 앱을 다시 추가해야 반영된다
  * (index.html 주석, CLAUDE.md 8장). Safari 탭과 안드로이드는 바로 바뀐다.
  */
 export const THEME_COLOR = { light: "#F7F8FA", dark: "#121212" } as const;
 
-/** theme-color 메타를 모두 같은 값으로 맞춘다(기기 설정용 media 메타도 앱 설정을 따르게). */
+/** theme-color 메타를 모두 같은 값으로 맞춘다(meta가 여럿이어도 같은 값으로). */
 export function applyThemeColor(
   doc: { querySelectorAll(selector: string): ArrayLike<{ setAttribute(name: string, value: string): void }> },
   dark: boolean,

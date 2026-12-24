@@ -25,13 +25,17 @@
     <meta name="apple-mobile-web-app-title" content="BUS STOP" />
 
     <!-- 앱 테마 색상. 홈 화면 앱에서는 상태바 줄의 바탕색이 된다(위 default).
-         예전에는 브랜드 파랑(#2563eb)이었다. 이번에 머리글 바탕(canvas)과 같은
-         값으로 바꿔 상태바와 머리글이 한 면으로 이어져 보이게 한다.
-         manifest.json의 theme_color(첫 실행 화면용)는 그대로 둔다. -->
-    <meta name="theme-color" content="#F7F8FA" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
-    <!-- 7단계 다크 모드. 기기 모드에 맞춘 위 두 값은 앱 설정을 읽기 전의 기본이고, 아래 작은
-         스크립트와 main.tsx가 앱 설정(끄기 / 켜기 / 기기 설정 따르기)에 맞게 둘을 같은 값으로
+         머리글 바탕(canvas)과 같은 값이라 상태바와 머리글이 한 면으로 이어져 보인다.
+         manifest.json의 theme_color(첫 실행 화면용)는 그대로 둔다.
+         meta는 media 조건 없이 하나만 둔다. 7단계에서 이 값을 라이트·다크 두 개
+         (prefers-color-scheme)로 나눈 뒤, 홈 화면 앱 상태바 줄이 연회색이 아니라 순수
+         흰색(#FFFFFF)으로 칠해졌다(2026-12 실기기 캡처 픽셀로 확인). 5단계에서 meta가
+         하나일 때는 연회색으로 이어진 것을 확인했었다. 나눈 것이 원인이라는 것은
+         추정이다(고친 뒤 홈 화면 앱을 다시 추가해 확인해야 한다). 라이트·다크 구분은 아래
+         스크립트와 main.tsx가 이 하나의 값을 앱 설정에 맞게 바꿔 준다. -->
+    <meta name="theme-color" content="#F7F8FA" />
+    <!-- 7단계 다크 모드. 위 값은 앱 설정을 읽기 전의 기본이고, 아래 작은
+         스크립트와 main.tsx가 앱 설정(끄기 / 켜기 / 기기 설정 따르기)에 맞게
          바꾼다. 이 스크립트가 없으면 다크를 켠 사람이 앱을 열 때마다 흰 화면이 한 번 번쩍인다
          (main.tsx는 CSS를 받은 뒤 실행된다). 저장 키와 값은 lib/appSettings.ts와 같아야 한다.
          iOS 홈 화면 앱은 theme-color를 홈 화면에 추가할 때 읽으므로, 바꾸면 앱을 다시 추가해야 한다. -->
