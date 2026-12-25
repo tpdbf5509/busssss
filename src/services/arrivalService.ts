@@ -1,9 +1,15 @@
 import { getSttnAcctoArvlPrearngeInfoList } from "@/api/tago";
+import { fetchBisArrivals } from "@/api/jeonjuBis";
 import { findNearestApproachingBus } from "@/services/busLocationService";
 import { fetchStopsForRoute } from "@/services/routeService";
 import { stripCityPrefix, toTagoNodeId } from "@/services/stationService";
 import { normalizeStopName } from "@/lib/stopPosition";
-import { isArrivalTimePlausible } from "@/lib/arrivalPlausibility";
+import {
+  parseTagoArrival,
+  resolveArrival,
+  type BisArrival,
+  type TagoArrival,
+} from "@/lib/arrivalMatch";
 import { recordArrivalDisagreement } from "@/lib/arrivalDiagnostics";
 import { arrivalMinutesFromSeconds } from "@/lib/formatArrival";
 import type { Route } from "@/types/route";
@@ -11,8 +17,8 @@ import type { Route } from "@/types/route";
 export interface ArrivalInfo {
   /**
    * null이면 도착 시간을 믿을 수 없어 표시하지 않는 상태다(정거장 수만 표시).
-   * TAGO 예측이 GPS로 확인한 정거장 수와 앞뒤가 안 맞을 때 여기로 온다 —
-   * arrivalPlausibility 참고.
+   * GPS로 확인한 버스와 맞는 도착 시간이 없을 때 여기로 온다 —
+   * arrivalMatch 참고.
    */
   minutes: number | null;
   /** API가 제공하지 않으면 null — UI에서 정거장 문구를 숨김 */
@@ -34,6 +40,10 @@ const arrivalInFlight = new Map<string, Promise<ArrivalInfo | null>>();
 /** 정류장(nodeId) 단위 원본 응답 캐시 — 같은 정류장의 여러 노선이 API를 1번만 호출 */
 const stationItemsCache = new Map<string, { items: Awaited<ReturnType<typeof getSttnAcctoArvlPrearngeInfoList>>; expiresAt: number }>();
 const stationItemsInFlight = new Map<string, Promise<Awaited<ReturnType<typeof getSttnAcctoArvlPrearngeInfoList>>>>();
+
+/** 정류장 단위 BIS 도착 목록. TAGO와 같은 이유로 정류장마다 한 번만 부른다. */
+const bisArrivalsCache = new Map<string, { items: BisArrival[]; expiresAt: number }>();
+const bisArrivalsInFlight = new Map<string, Promise<BisArrival[] | null>>();
 
 type ArrivalTask = {
   run: () => Promise<ArrivalInfo | null>;
@@ -196,50 +206,52 @@ async function fetchStationArrivalItems(nodeId: string, force = false) {
   return promise;
 }
 
-/** 후보 중 가장 가까운 버스의 도착정보를 고릅니다. */
-function pickNearestArrival(
-  items: Awaited<ReturnType<typeof getSttnAcctoArvlPrearngeInfoList>>,
-  routeId: string,
-): ArrivalInfo | null {
-  // routeno(노선번호)만으로 후보를 고르면 안 된다. 같은 정류장에 A→B/B→A
-  // 양방향이 같은 번호로 같이 걸리는 경우, routeId(방향별 고유 ID)가
-  // 일치하지 않을 때 routeno로만 폴백하면 반대 방향 버스의 도착정보를
-  // 잘못 보여주게 된다(즐겨찾기한 노선과 실제 표시가 어긋나는 버그였음).
-  // TAGO 응답에는 방향을 구분할 다른 필드가 없으므로, routeId가 정확히
-  // 일치하는 항목이 없으면 정보 없음으로 처리한다.
-  const candidates = items.filter((i) => i.routeid === routeId);
-
-  if (candidates.length === 0) return null;
-
-  type Candidate = { arrtimeSec: number; stopsAway: number | null };
-  const parsed: Candidate[] = [];
-
-  for (const item of candidates) {
-    const arrtimeSec = Number(item.arrtime1 ?? item.arrtime);
-    const rawStops = Number(item.arrprevstationcnt1 ?? item.arrprevstationcnt);
-    if (isNaN(arrtimeSec) || arrtimeSec < 0) continue;
-    const stopsAway =
-      item.arrprevstationcnt1 == null && item.arrprevstationcnt == null
-        ? null
-        : isNaN(rawStops)
-          ? null
-          : Math.max(0, rawStops);
-    parsed.push({ arrtimeSec, stopsAway });
+/** 정류장의 BIS 도착 목록. 조회에 실패하면 null이고, 실패는 저장하지 않는다. */
+function fetchStationBisArrivals(nodeId: string, force = false): Promise<BisArrival[] | null> {
+  const key = stripCityPrefix(nodeId);
+  if (force) {
+    bisArrivalsCache.delete(key);
+  } else {
+    const cached = bisArrivalsCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.items);
   }
 
-  if (parsed.length === 0) return null;
+  const running = bisArrivalsInFlight.get(key);
+  if (running) return running;
 
-  parsed.sort(
-    (a, b) =>
-      a.arrtimeSec - b.arrtimeSec ||
-      (a.stopsAway ?? Number.POSITIVE_INFINITY) - (b.stopsAway ?? Number.POSITIVE_INFINITY)
-  );
-  const nearest = parsed[0];
+  const promise = fetchBisArrivals(key)
+    .then((items) => {
+      if (items) {
+        bisArrivalsCache.set(key, { items, expiresAt: Date.now() + ARRIVAL_CACHE_TTL_MS });
+      }
+      return items;
+    })
+    .finally(() => {
+      bisArrivalsInFlight.delete(key);
+    });
 
-  return {
-    minutes: arrivalMinutesFromSeconds(nearest.arrtimeSec),
-    stopsAway: nearest.stopsAway,
-  };
+  bisArrivalsInFlight.set(key, promise);
+  return promise;
+}
+
+/**
+ * 이 노선·방향의 TAGO 항목만 고릅니다.
+ *
+ * routeno(노선번호)만으로 후보를 고르면 안 된다. 같은 정류장에 A→B/B→A
+ * 양방향이 같은 번호로 같이 걸리는 경우, routeId(방향별 고유 ID)가
+ * 일치하지 않을 때 routeno로만 폴백하면 반대 방향 버스의 도착정보를
+ * 잘못 보여주게 된다(즐겨찾기한 노선과 실제 표시가 어긋나는 버그였음).
+ * TAGO 응답에는 방향을 구분할 다른 필드가 없으므로, routeId가 정확히
+ * 일치하는 항목이 없으면 정보 없음으로 처리한다.
+ */
+function tagoArrivalsForRoute(
+  items: Awaited<ReturnType<typeof getSttnAcctoArvlPrearngeInfoList>>,
+  routeId: string,
+): TagoArrival[] {
+  return items
+    .filter((i) => i.routeid === routeId)
+    .map(parseTagoArrival)
+    .filter((a): a is TagoArrival => a !== null);
 }
 
 export function clearArrivalCache() {
@@ -247,6 +259,8 @@ export function clearArrivalCache() {
   arrivalInFlight.clear();
   stationItemsCache.clear();
   stationItemsInFlight.clear();
+  bisArrivalsCache.clear();
+  bisArrivalsInFlight.clear();
 }
 
 export type FetchArrivalOptions = {
@@ -291,90 +305,42 @@ export async function fetchArrivalInfo(
 
   const request = enqueueArrivalRequest(async (): Promise<ArrivalInfo | null> => {
     try {
-      const items = await fetchStationArrivalItems(nodeId, force);
-      const tagoInfo = pickNearestArrival(items, routeId);
-
-      // route를 아직 못 구했으면(호출부가 조회 중) GPS로 확인할 방법이 없다.
-      if (!route) return tagoInfo;
-
-      // 여기서 TAGO 결과가 비었다고 끝내면 안 된다.
+      // TAGO가 비었거나 실패해도 여기서 끝내면 안 된다.
       //
       // TAGO 도착예정 목록에는 정류장에 어느 정도 가까워진 버스만 올라온다.
       // 그래서 노선상세 화면에는 GPS로 버스가 뻔히 보이는데(예: 75번에서
       // 버스는 순번 11, 즐겨찾기한 전주대학교는 순번 35) 홈 즐겨찾기 카드만
-      // "정보 없음"으로 뜨는 문제가 있었다. 그 버스는 정류장을 지난 것도
-      // 아니고 멀쩡히 오고 있는데, TAGO에 아직 안 잡혔다는 이유로 "안 온다"고
-      // 말한 셈이다.
-      //
-      // 버스가 오고 있다는 사실 자체는 GPS만으로도 확정할 수 있다. TAGO는
-      // 시간을 붙이는 용도이지, 버스의 존재를 판정하는 근거가 아니다.
-      const gps = await findNearestApproachingBus(route, nodeId);
-      if (!gps.hasLiveData) {
-        // 검증할 GPS 데이터가 없으면 TAGO를 믿는다 — 동작은 예전 그대로다.
-        //
-        // 다만 "TAGO는 곧 온다는데 GPS에는 차량이 0대"인 순간은 둘 중 하나가
-        // 틀렸다는 뜻이라 기록만 남긴다. 어느 쪽이 틀렸는지 아직 모르기 때문에
-        // (arrivalDiagnostics의 설명 참고) 표시는 바꾸지 않는다.
-        if (tagoInfo?.minutes != null && gps.liveDataMiss) {
-          recordArrivalDisagreement({
-            at: new Date().toISOString(),
-            routeId: route.id,
-            routeNumber: routeNumber ?? route.number,
-            nodeId,
-            tagoMinutes: tagoInfo.minutes,
-            tagoStops: tagoInfo.stopsAway,
-            miss: gps.liveDataMiss,
-          });
-        }
-        return tagoInfo;
-      }
-      if (!gps.bus) return null; // GPS로 확인되는 모든 버스가 이미 지나감
+      // "정보 없음"으로 뜨는 문제가 있었다. 버스가 오고 있다는 사실은 GPS로
+      // 확정하고, 두 도착 목록은 시간을 붙이는 데만 쓴다.
+      const [tagoItems, bisItems, gps] = await Promise.all([
+        fetchStationArrivalItems(nodeId, force).catch((error) => {
+          console.warn("[BUS STOP] TAGO 도착 정보 실패", { nodeId, error });
+          return [];
+        }),
+        fetchStationBisArrivals(nodeId, force),
+        // route를 아직 못 구했으면(호출부가 조회 중) GPS로 확인할 방법이 없다.
+        route ? findNearestApproachingBus(route, nodeId) : null,
+      ]);
 
-      const stopsAway = gps.bus.stopsAway;
-      // 기점에 서 있는 버스는 출발 전이다(ArrivalInfo.atOrigin 참고).
-      const origin = gps.bus.atOrigin ? { atOrigin: true as const } : {};
+      const tago = tagoArrivalsForRoute(tagoItems, routeId);
+      const bis = bisItems?.filter((b) => b.routeId === stripCityPrefix(routeId)) ?? null;
 
-      // 1순위 — TAGO의 도착 예정 시간.
-      //
-      // TAGO는 버스 한 대 한 대에 대해 따로 예측을 내놓는다. 같은 정류장에서
-      // 실측한 예: 104번 193초/3정거장(64초/정거장), 2001번 683초/10정거장
-      // (68초/정거장), 3-2번 921초/14정거장(66초/정거장) — 차량과 구간에 따라
-      // 값이 달라진다. 우리가 노선 평균 속도를 직접 계산해 쓰던 때도 있었지만
-      // (busPace), 평균 하나로는 이 차이를 담지 못해 2~3배씩 어긋났다.
-      // 아래 2순위 주석 참고.
-      //
-      // 한동안 TAGO를 못 믿을 값으로 취급했는데, 그건 정류장 ID에 "JUB"
-      // 접두사를 안 붙여 도착정보가 늘 비어 있던 탓이었다
-      // (stationService.toTagoNodeId 참고). 접두사를 고친 뒤로는 TAGO가
-      // 차량별 예측을 정상적으로 내려주고, 실측상 타 앱과도 일치한다.
-      //
-      // 단 시간(TAGO)과 정거장 수(GPS)는 출처가 달라 같은 버스의 값이라는
-      // 보장이 없다. TAGO 목록에 코앞의 버스가 빠져 있으면 그 다음 버스의
-      // 예측 시간에 앞 버스의 정거장 수가 붙어 "14분 후 · 1정거장" 같은
-      // 조합이 나온다(실측 도착은 2분). 앞뒤가 맞을 때만 쓴다
-      // — arrivalPlausibility 참고.
-      if (tagoInfo?.minutes != null && isArrivalTimePlausible(tagoInfo.minutes, stopsAway)) {
-        return { minutes: tagoInfo.minutes, stopsAway, ...origin };
+      // "TAGO는 곧 온다는데 GPS에는 차량이 0대"인 순간은 둘 중 하나가 틀렸다는
+      // 뜻이라 기록해 둔다(arrivalDiagnostics 참고).
+      const soonest = [...tago].sort((a, b) => a.seconds - b.seconds)[0];
+      if (route && soonest && gps && !gps.hasLiveData && gps.liveDataMiss) {
+        recordArrivalDisagreement({
+          at: new Date().toISOString(),
+          routeId: route.id,
+          routeNumber: routeNumber ?? route.number,
+          nodeId,
+          tagoMinutes: arrivalMinutesFromSeconds(soonest.seconds),
+          tagoStops: soonest.stopsAway,
+          miss: gps.liveDataMiss,
+        });
       }
 
-      // 2순위 — TAGO에 이 버스의 시간이 없거나 정거장 수와 앞뒤가 안 맞으면,
-      // 시간 없이 정거장 수만 남긴다("2정거장").
-      //
-      // 예전에는 여기서 우리가 관측한 노선 평균 속도로 시간을 만들어 냈다
-      // (busPace). 실측해보니 그 값이 2~3배 부풀려져 있었다 — 104번에서 우리는
-      // "6분 후 · 2정거장"인데 같은 순간 TAGO도 네이버지도도 "2분"이었다.
-      // 두 카드가 똑같이 정거장당 180~200초를 쓰고 있었고, 실제는 60~100초였다.
-      //
-      // 원인은 관측 공백이다. 앱을 백그라운드에 두면 폴링이 멈추는데
-      // (useArrivalInfo의 visibleRef), 다시 열었을 때 그 공백 전체가 이동
-      // 시간으로 계산됐다. 74분 만에 15정거장을 간 것으로 보이면 정거장당
-      // 296초라 상한(300초)도 통과해 평균에 그대로 섞였다.
-      //
-      // 방향도 나쁜 쪽이었다. 실제보다 길게 알려주면 사용자는 그 시간을 믿고
-      // 늦게 나가 버스를 놓친다. 지어낸 시간보다 "정거장 수만" 보여주는 편이
-      // 안전하고, 그 정거장 수는 GPS 실측이라 신뢰할 수 있다(실제로 위 사례
-      // 에서도 정거장 수는 네이버지도와 정확히 일치했다).
-      return { minutes: null, stopsAway, ...origin };
+      return resolveArrival(gps, bis, tago);
     } catch (error) {
       console.warn("[BUS STOP] Arrival request failed; keeping previous value", {
         nodeId,

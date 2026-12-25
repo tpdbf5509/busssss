@@ -3,10 +3,15 @@ import type { Route } from "@/types/route";
 
 const getSttnAcctoArvlPrearngeInfoList = vi.fn();
 const findNearestApproachingBus = vi.fn();
+const fetchBisArrivals = vi.fn();
 
 vi.mock("@/api/tago", () => ({
   getSttnAcctoArvlPrearngeInfoList: (...args: unknown[]) =>
     getSttnAcctoArvlPrearngeInfoList(...args),
+}));
+
+vi.mock("@/api/jeonjuBis", () => ({
+  fetchBisArrivals: (...args: unknown[]) => fetchBisArrivals(...args),
 }));
 
 vi.mock("@/services/busLocationService", () => ({
@@ -30,6 +35,9 @@ beforeEach(() => {
   clearArrivalCache();
   getSttnAcctoArvlPrearngeInfoList.mockReset();
   findNearestApproachingBus.mockReset();
+  // 기본은 BIS 조회 실패(null). BIS가 없어도 앱이 돌아가야 한다.
+  fetchBisArrivals.mockReset();
+  fetchBisArrivals.mockResolvedValue(null);
 });
 
 describe("TAGO 정류장 ID 형식 (회귀)", () => {
@@ -56,7 +64,59 @@ describe("TAGO 정류장 ID 형식 (회귀)", () => {
   });
 });
 
-describe("시간 출처 — TAGO만 쓴다 (회귀)", () => {
+describe("도착 시간이 실제와 다른 문제 (회귀, 2026-12-25 제보)", () => {
+  it("이미 지나간 버스의 시간을 다음 버스에 붙이지 않는다 — 32정거장 전인데 1분", async () => {
+    // TAGO는 몇 분 전 목록에 멈춰 있어 지나간 버스가 "79초, 2정거장"으로 남았고
+    // GPS가 본 다음 버스는 32정거장 전이었다. 하한 검사가 없어 "1분"이 떴다.
+    getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([
+      { routeid: ROUTE_ID, arrtime: "79", arrprevstationcnt: "2" },
+    ]);
+    findNearestApproachingBus.mockResolvedValue({
+      hasLiveData: true,
+      bus: { stopsAway: 32, vehicleNo: "1312" },
+    });
+
+    const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
+
+    expect(info).toEqual({ minutes: null, stopsAway: 32 });
+  });
+
+  it("전주시 도착 목록에 같은 차량이 있으면 TAGO보다 먼저 쓴다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([
+      { routeid: ROUTE_ID, arrtime: "752", arrprevstationcnt: "9" },
+    ]);
+    fetchBisArrivals.mockResolvedValue([
+      { routeId: "305001492", minutes: 1, stopsAway: 1, vehicleNo: "1770" }, // 반대 방향
+      { routeId: "305001493", minutes: 9, stopsAway: 6, vehicleNo: "1770" },
+    ]);
+    findNearestApproachingBus.mockResolvedValue({
+      hasLiveData: true,
+      bus: { stopsAway: 6, vehicleNo: "1770" },
+    });
+
+    const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
+
+    expect(info).toEqual({ minutes: 9, stopsAway: 6 });
+    expect(fetchBisArrivals).toHaveBeenCalledWith(NODE); // JUB 접두사 없이
+  });
+
+  it("TAGO 조회가 실패해도 GPS와 전주시 정보로 보여준다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockRejectedValue(new Error("504"));
+    fetchBisArrivals.mockResolvedValue([
+      { routeId: "305001493", minutes: 3, stopsAway: 2, vehicleNo: "1770" },
+    ]);
+    findNearestApproachingBus.mockResolvedValue({
+      hasLiveData: true,
+      bus: { stopsAway: 2, vehicleNo: "1770" },
+    });
+
+    const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
+
+    expect(info).toEqual({ minutes: 3, stopsAway: 2 });
+  });
+});
+
+describe("시간 출처 — 근거 없는 시간은 만들지 않는다 (회귀)", () => {
   it("TAGO 예측이 쓸 만하면 그대로 보여준다", async () => {
     getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([
       { routeid: ROUTE_ID, arrtime: "240", arrprevstationcnt: "3" }, // 4분
@@ -136,8 +196,9 @@ describe("fetchArrivalInfo — TAGO에 없는 버스 (회귀)", () => {
     expect(info?.stopsAway).toBe(2);
   });
 
-  it("TAGO 시간이 정거장 수와 앞뒤가 안 맞으면 시간만 버린다", async () => {
-    // 한 정거장 앞인데 14분 — 다른 버스의 예측이다(arrivalPlausibility).
+  it("멈춰 있던 TAGO 시간은 버스가 지나온 만큼 줄여서 보여준다", async () => {
+    // TAGO는 6정거장 전일 때의 14분에 멈춰 있고 버스는 이미 1정거장 앞이다.
+    // 실측 도착은 2분 안쪽이었다. 14분을 그대로 보여주면 버스를 놓친다.
     getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([
       { routeid: ROUTE_ID, arrtime: "840", arrprevstationcnt: "6" },
     ]);
@@ -148,7 +209,7 @@ describe("fetchArrivalInfo — TAGO에 없는 버스 (회귀)", () => {
 
     const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
 
-    expect(info?.minutes).toBeNull();
+    expect(info?.minutes).toBe(2);
     expect(info?.stopsAway).toBe(1);
   });
 });
