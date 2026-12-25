@@ -156,6 +156,8 @@ function mapToBusStop(raw: RawRouteField, index: number): BusStop {
 let routesCache: Route[] | null = null;
 let routesPromise: Promise<Route[]> | null = null;
 const stopsCache = new Map<string, BusStop[]>();
+/** 정류장 → 지나는 노선 ID. 정류장 화면이 20초마다 갱신해도 DB는 한 번만 읽는다. */
+const routeIdsByStopCache = new Map<string, string[]>();
 
 export async function fetchAllRoutes(): Promise<Route[]> {
   if (routesCache) return routesCache;
@@ -189,10 +191,13 @@ export async function fetchAllRoutes(): Promise<Route[]> {
 export async function fetchRoutesForStop(nodeId: string): Promise<Route[]> {
   if (!nodeId) return [];
 
+  const cachedIds = routeIdsByStopCache.get(nodeId);
   const [routeIds, allRoutes] = await Promise.all([
-    getRouteIdsForStop(nodeId),
+    cachedIds ?? getRouteIdsForStop(nodeId),
     fetchAllRoutes(),
   ]);
+  // 빈 목록은 저장하지 않는다. DB가 채워지는 중이었을 수 있다.
+  if (routeIds.length > 0) routeIdsByStopCache.set(nodeId, routeIds);
 
   const idSet = new Set(routeIds);
   return allRoutes

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapPin,
   Footprints,
@@ -26,6 +26,8 @@ import {
 } from "@/services/directRouteService";
 import type { ArrivalInfo } from "@/services/arrivalService";
 import { formatArrivalText } from "@/lib/formatArrival";
+import { isArrivalStale } from "@/lib/arrivalFreshness";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { getRouteCategory } from "@/lib/routeCategory";
 import {
   groupLabel,
@@ -233,8 +235,9 @@ export function RouteScreen() {
   const sameStop = !!fromGroup && !!toGroup && isSameGroup(fromGroup, toGroup);
   const ready = !!fromGroup && !!toGroup && !sameStop;
 
-  // 출발·도착이 모두 정해지면 자동으로 직행 경로를 찾는다. 요청은 고를 때
-  // 한 번뿐이고 폴링은 없다(findDirectRoutes의 요청 수 설명 참고).
+  // 출발·도착이 모두 정해지면 자동으로 직행 경로를 찾는다. 경로 요청은 고를 때
+  // 한 번뿐이다(findDirectRoutes의 요청 수 설명 참고). 도착 정보만 아래에서
+  // 따로 갱신한다.
   useEffect(() => {
     setArrivals({});
     setSelectedKey(null);
@@ -251,14 +254,7 @@ export function RouteScreen() {
         if (cancelled) return;
         setResults(list);
         setResultStatus("success");
-        if (list.length > 0) {
-          setSelectedKey(directRouteKey(list[0]));
-          void fetchLiveArrivals(
-            list,
-            () => cancelled,
-            (key, info) => setArrivals((prev) => ({ ...prev, [key]: info })),
-          );
-        }
+        if (list.length > 0) setSelectedKey(directRouteKey(list[0]));
       })
       .catch(() => {
         if (cancelled) return;
@@ -269,6 +265,21 @@ export function RouteScreen() {
       cancelled = true;
     };
   }, [fromGroup, toGroup, sameStop, resultRetry]);
+
+  // 승차 정류장 도착 정보. 결과를 보고 있는 동안 20초마다 다시 받는다. 예전에는
+  // 한 번만 받아서, 결과를 켜 둔 채 기다리면 옛 시간이 그대로 남았다.
+  const showsResults = !typing && ready && resultStatus === "success" && results.length > 0;
+  const arrivalsAtRef = useRef<number | null>(null);
+  useAutoRefresh(showsResults ? results.map(directRouteKey).join(",") : null, (isCancelled) => {
+    if (isArrivalStale(arrivalsAtRef.current, Date.now())) {
+      arrivalsAtRef.current = null;
+      setArrivals({});
+    }
+    void fetchLiveArrivals(results, isCancelled, (key, info) => {
+      arrivalsAtRef.current = Date.now();
+      setArrivals((prev) => ({ ...prev, [key]: info }));
+    });
+  });
 
   const favoriteNames = useMemo(() => {
     const names: string[] = [];
@@ -558,7 +569,7 @@ export function RouteScreen() {
           />
         )}
 
-        {!typing && ready && resultStatus === "success" && results.length > 0 && (
+        {showsResults && (
           <div>
             {/* 섹션 제목(Body-strong, ink)과 내용 사이 12px(6장). */}
             <p className="text-body-strong text-ink mb-3">
