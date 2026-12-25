@@ -2,6 +2,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { Search, X, Star, Bus as BusIcon, Navigation, Clock, Calendar, ChevronDown } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { useBusLocations } from "@/hooks/useBusLocations";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import { isArrivalStale } from "@/lib/arrivalFreshness";
 import { useApp } from "@/store/appContext";
 import { fetchAllRoutes, fetchStopsForRoute, fetchRoutesForStop } from "@/services/routeService";
 import { fetchBisTimeInfo, type BisTimeInfo } from "@/api/jeonjuBis";
@@ -591,7 +593,7 @@ function StationRouteCard({
   // 코앞에 온 것도 모르게 된다.
   const stopsOnly = minutes == null ? sr.arrprevstationcnt ?? null : null;
   const hasLiveInfo = minutes != null || stopsOnly != null;
-  // 이 목록은 화면을 열 때마다 새로 조회하는 단일 스냅샷이라 지연 추적은 하지 않고,
+  // 이 목록은 20초마다 통째로 새로 받고 노선별 이력을 두지 않아 지연 추적은 하지 않고,
   // 값이 있으면 항상 "실시간"으로 표시합니다(A1).
   const reliability: ReliabilityState =
     hasLiveInfo ? { source: "realtime", delayed: false } : { source: "unknown", delayed: false };
@@ -738,30 +740,38 @@ function StationDetail({
     "idle" | "loading" | "success" | "error"
   >("idle");
 
-  // 실시간 도착 노선 불러오기
-  useEffect(() => {
-    let cancelled = false;
-
-    setStatus("loading");
+  // 실시간 도착 노선 불러오기. 예전에는 화면을 열 때 한 번만 받아서, 켜 둔 채
+  // 기다리면 버스가 코앞에 와도 처음 본 시간이 그대로였다. "실시간 도착" 탭을
+  // 보는 동안만 20초마다 다시 받는다.
+  const loadedRef = useRef<{ stationId: string; at: number } | null>(null);
+  useAutoRefresh(detailTab === "arrival" ? station.id : null, (isCancelled) => {
+    const loaded = loadedRef.current;
+    if (
+      !loaded ||
+      loaded.stationId !== station.id ||
+      isArrivalStale(loaded.at, Date.now())
+    ) {
+      loadedRef.current = null;
+      setRoutes([]);
+      setStatus("loading");
+    }
 
     fetchRoutesForStation(station.id)
       .then((list) => {
-        if (cancelled) return;
+        if (isCancelled()) return;
 
+        loadedRef.current = { stationId: station.id, at: Date.now() };
         setRoutes(list);
         setStatus("success");
       })
       .catch(() => {
-        if (cancelled) return;
+        if (isCancelled()) return;
 
+        loadedRef.current = null;
         setRoutes([]);
         setStatus("error");
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [station.id]);
+  });
 
   // 전체 경유노선 불러오기
   //
