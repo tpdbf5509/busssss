@@ -2,6 +2,8 @@
 // its.jeonju.go.kr은 CORS를 허용하지 않으므로 Supabase Edge Function 프록시를
 // 통해 서버 사이드에서 호출합니다.
 
+import type { BisArrival } from "@/lib/arrivalMatch";
+
 export interface BisTimeInfo {
   times: string[];      // 실제 출발시각 목록 (예: ["05:50", "06:10", ...])
   note: string;         // 참고사항 (예: "06:00 전북은행본점 출발 / ...")
@@ -40,5 +42,40 @@ export async function fetchBisTimeInfo(routeId: string): Promise<BisTimeInfo | n
     };
   } catch {
     return null;
+  }
+}
+/** 도착 정보를 기다리는 한도. 이 조회가 늦어도 나머지 정보는 보여 줘야 한다. */
+const ARRIVALS_TIMEOUT_MS = 4_000;
+
+/**
+ * 정류장 도착 예정 목록(차량번호 포함). TAGO와 달리 30초 안쪽으로 바뀐다.
+ * 대략 9정거장 안으로 들어온 버스만 올라온다(실측 2026-12-25).
+ *
+ * 실패하면 빈 목록이 아니라 null이다. "오는 버스가 없다"와 "모른다"는 다르고,
+ * 호출부가 이 둘을 다르게 다룬다(arrivalMatch.resolveArrival).
+ */
+export async function fetchBisArrivals(nodeId: string): Promise<BisArrival[] | null> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!nodeId || !supabaseUrl || !anonKey) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ARRIVALS_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/functions/v1/bis-proxy?nodeId=${encodeURIComponent(nodeId)}`,
+      { headers: { Authorization: `Bearer ${anonKey}` }, signal: controller.signal },
+    );
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as { arrivals?: BisArrival[] };
+    if (!Array.isArray(json.arrivals)) return null;
+    return json.arrivals.filter(
+      (a) => a.routeId && Number.isFinite(a.minutes) && a.minutes >= 0 && Number.isFinite(a.stopsAway),
+    );
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }

@@ -39,7 +39,7 @@ src/
   hooks/               useArrivalInfo(20초 폴링), useBusLocations(15초), useDropoffAlertMonitor, useTodayTimetable(오늘 배차시간표, 폴링 없음)
   services/            arrivalService(캐시·검증), routeService, directRouteService(길찾기 직행 경로), stationService, alertMonitorService(하차 알림 20초 감시·기록), timetableService(ITS 시간표 노선당 하루 한 번 저장)
   api/                 tago.ts, jeonju.ts, jeonjuBis.ts → 모두 Supabase 프록시 경유
-  lib/                 formatArrival, reliability, stopPosition, arrivalPlausibility, heroArrival(히어로 상태·히어로 고르기), commute(출근·퇴근 시간대), serviceSchedule·heroSchedule(운행 전·종료·다음 출발 문구), appSettings(큰 글씨·색약·시간대), dropoffAlert(하차 알림 판정·탄 차량 고정) 등 순수 로직
+  lib/                 formatArrival, reliability, stopPosition, arrivalMatch(버스와 도착 시간 맞추기), arrivalPlausibility, heroArrival(히어로 상태·히어로 고르기), commute(출근·퇴근 시간대), serviceSchedule·heroSchedule(운행 전·종료·다음 출발 문구), appSettings(큰 글씨·색약·시간대), dropoffAlert(하차 알림 판정·탄 차량 고정) 등 순수 로직
   store/               AppProvider + appContext(useApp) + appReducer(즐겨찾기 고정 포함) + localStorage 저장
 scripts/contrast-check.mjs   DESIGN.md 4장 색 대비 계산, 값은 src/index.css의 색 변수에서 읽음 (node scripts/contrast-check.mjs --md)
 ios/                   아이폰 앱 프로젝트(Capacitor). 화면 파일(App/App/public)은 ios:sync가 넣고 저장소에는 올리지 않음
@@ -54,7 +54,7 @@ public/                manifest.json, sw.js, icons/
 - **모든 외부 API는 Supabase Edge Function 프록시로 부릅니다.** 브라우저에서 공공 API를 직접 부르지 않습니다(CORS).
   - `tago-proxy`: TAGO 도착 정보, 버스 위치
   - `jeonju-proxy`: 전주시 노선 API
-  - `bis-proxy`: 전주 ITS 시간표
+  - `bis-proxy`: 전주 ITS. `?routeId=`는 배차시간표, `?nodeId=`는 정류장 도착 예정(차량번호 포함)
   - `sync-bus-data`: 정적 노선 데이터를 DB에 채우는 함수
   - `sync-station-coords`: 정류장 좌표(`bus_station_coords`)를 TAGO에서 받아 채우는 함수. `?dryRun=1`이면 읽기만 합니다
 - 환경 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
@@ -65,6 +65,7 @@ public/                manifest.json, sw.js, icons/
 - **요청 제한(403/429)**: 한꺼번에 많이 부르지 않습니다. 순서대로, 간격을 두고 부릅니다(`sync-bus-data`는 350ms 간격 + 백오프). 새 화면에서 API 호출을 늘리기 전에 기존 캐시와 훅을 먼저 씁니다.
 - **캐시**: 도착 정보 15초 캐시, 같은 정류장의 여러 노선은 한 번만 호출(`arrivalService`)
 - **버스 위치는 정류장 단위입니다.** 전주 실시간 API는 GPS 좌표가 아니라 "가장 가까운 정류장 순번"만 줍니다. 지도 위 정확한 위치나 정류장 사이 연속 이동은 표시할 수 없습니다.
+- **도착 시간은 GPS로 본 그 버스의 것만 씁니다**(`lib/arrivalMatch.ts`의 `resolveArrival`, 홈·정류장·길찾기 공통). TAGO 도착 목록은 약 5분 동안 같은 값에 멈춰 있어(실측 2026-12-25) 그대로 쓰면 실제보다 늦고, 지나간 버스의 시간이 다음 버스에 붙습니다("32정거장 전인데 1분"). 순서: ① ITS 도착 목록(30초 안쪽으로 바뀜, 대략 9정거장 안의 버스만)에서 차량번호가 같은 버스 ② TAGO 시간을 GPS 정거장 수에 맞춰 줄인 값 ③ 시간 없이 정거장 수만. TAGO 값을 그대로 화면에 쓰지 않습니다.
 - **도착 분은 내림입니다**(`arrivalMinutesFromSeconds`). 반올림으로 바꾸지 않습니다. 늦게 말하면 버스를 놓치기 때문입니다.
 - `ArrivalInfo.minutes === null`은 "시간을 믿을 수 없음"입니다. 이때도 `stopsAway`는 GPS 확인 값이라 그대로 보여 줍니다.
 - `ArrivalInfo.atOrigin`은 가장 가까운 버스가 노선 첫 정류장(기점)에 서 있다는 뜻입니다. 버스 위치를 정류장 ID나 이름으로 확인한 경우만 켜집니다(순번 어림잡기로는 켜지 않음). 기점에 선 버스는 TAGO 도착 목록에 없어 시간이 비므로, 홈은 "출발 전"으로 보여 줍니다(DESIGN.md 7-3).

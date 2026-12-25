@@ -1,10 +1,10 @@
 import { getSttnAcctoArvlPrearngeInfoList } from "@/api/tago";
 import { searchStationsCache } from "@/api/jeonju";
+import { fetchBisArrivals } from "@/api/jeonjuBis";
 import { fetchRoutesForStop } from "@/services/routeService";
 import { findNearestApproachingBus } from "@/services/busLocationService";
 import { getRouteCategory, type RouteCategory } from "@/lib/routeCategory";
-import { isArrivalTimePlausible } from "@/lib/arrivalPlausibility";
-import { arrivalMinutesFromSeconds } from "@/lib/formatArrival";
+import { parseTagoArrival, resolveArrival, type TagoArrival } from "@/lib/arrivalMatch";
 import type { Station } from "@/types/route";
 
 function mapToStation(raw: Record<string, string>): Station {
@@ -74,97 +74,68 @@ export function toTagoNodeId(nodeId: string): string {
 export async function fetchRoutesForStation(nodeId: string): Promise<StationRoute[]> {
   const jeonjuNodeId = stripCityPrefix(nodeId);
 
-  const [staticRoutes, arrivalItems] = await Promise.all([
+  const [staticRoutes, arrivalItems, bisItems] = await Promise.all([
     fetchRoutesForStop(jeonjuNodeId),
     // TAGO는 "JUB" 접두사가 붙은 정류장 ID만 안다(toTagoNodeId 참고).
     getSttnAcctoArvlPrearngeInfoList(toTagoNodeId(nodeId)).catch(() => []),
+    fetchBisArrivals(jeonjuNodeId),
   ]);
 
   // TAGO의 routeid("JUB<brtStdid>")는 접두사만 다를 뿐 우리 앱의
   // route.id(brtStdid)와 같은 숫자를 쓰므로, 접두사를 떼면 정확한 방향의
   // 도착정보만 매칭된다(같은 번호라도 방향이 다르면 routeid도 다름).
-  const arrivalByRouteId = new Map<
-    string,
-    { routeTp: string; arrtime?: number; arrprevstationcnt?: number }
-  >();
-
+  const tagoByRouteId = new Map<string, TagoArrival[]>();
+  const routeTpById = new Map<string, string>();
   for (const item of arrivalItems) {
     const routeId = stripCityPrefix(item.routeid ?? "");
     if (!routeId) continue;
-
-    const arrtime = Number(item.arrtime1 ?? item.arrtime);
-    const prevStationCount = Number(item.arrprevstationcnt1 ?? item.arrprevstationcnt);
-    const existing = arrivalByRouteId.get(routeId);
-
-    if (!existing || (!isNaN(arrtime) && arrtime < (existing.arrtime ?? Infinity))) {
-      arrivalByRouteId.set(routeId, {
-        routeTp: item.routetp ?? "",
-        arrtime: isNaN(arrtime) ? undefined : arrtime,
-        arrprevstationcnt: isNaN(prevStationCount) ? undefined : prevStationCount,
-      });
-    }
+    routeTpById.set(routeId, item.routetp ?? "");
+    const arrival = parseTagoArrival(item);
+    tagoByRouteId.set(routeId, [
+      ...(tagoByRouteId.get(routeId) ?? []),
+      ...(arrival ? [arrival] : []),
+    ]);
   }
 
-  // TAGO의 도착예측(arrprevstationcnt1)은 노선상세 화면의 버스 아이콘이 쓰는
-  // GPS 위치와 다른 시스템이라 서로 어긋날 수 있다(정류장 목록엔 "2정거장
-  // 전"이라 나온 노선이, 상세로 들어가면 이미 그 정류장을 지나 있던 사례).
-  // 실시간 정보가 잡힌 노선만 GPS로 재검증해서, 두 화면이 다른 답을 주지
-  // 않게 한다. 한 노선의 검증이 실패해도 다른 노선에는 영향이 없어야 하므로
-  // allSettled로 묶는다.
-  const liveRoutes = staticRoutes.filter((route) => arrivalByRouteId.has(route.id));
-  const verifications = await Promise.allSettled(
+  // 도착 목록의 값을 그대로 쓰지 않고 GPS로 본 버스와 맞춰 본다. 도착 목록은
+  // 노선상세 화면의 버스 아이콘이 쓰는 GPS 위치와 다른 시스템이라 어긋날 수
+  // 있다(정류장 목록엔 "2정거장 전"이라 나온 노선이, 상세로 들어가면 이미 그
+  // 정류장을 지나 있던 사례). 시간을 정하는 규칙은 홈 즐겨찾기 카드와 같은
+  // 함수(resolveArrival)다. 한쪽만 다르게 하면 같은 버스가 화면마다 다른
+  // 시간을 보여준다. 한 노선의 검증이 실패해도 다른 노선에는 영향이 없어야
+  // 하므로 allSettled로 묶는다.
+  const liveRoutes = staticRoutes.filter(
+    (route) => tagoByRouteId.has(route.id) || bisItems?.some((b) => b.routeId === route.id),
+  );
+  const resolved = await Promise.allSettled(
     liveRoutes.map(async (route) => ({
       routeId: route.id,
-      gps: await findNearestApproachingBus(route, jeonjuNodeId),
+      arrival: resolveArrival(
+        await findNearestApproachingBus(route, jeonjuNodeId),
+        bisItems?.filter((b) => b.routeId === route.id) ?? null,
+        tagoByRouteId.get(route.id) ?? [],
+      ),
     })),
   );
 
-  for (const result of verifications) {
-    if (result.status !== "fulfilled") continue;
-    const { routeId, gps } = result.value;
-    if (!gps.hasLiveData) continue; // 검증할 GPS 데이터가 없으면 TAGO 값을 유지
-
-    if (!gps.bus) {
-      // GPS로 확인되는 모든 버스가 이미 이 정류장을 지났다 — TAGO 예측을
-      // 믿을 근거가 없으므로 도착정보 자체를 없앤다(minutes까지 함께).
-      arrivalByRouteId.delete(routeId);
-      continue;
-    }
-
-    const existing = arrivalByRouteId.get(routeId);
-    if (existing) {
-      // 홈 즐겨찾기 카드와 같은 순서로 시간을 정한다(arrivalService 참고).
-      // 한쪽만 다르게 하면 같은 버스가 화면마다 다른 시간을 보여준다.
-      const stopsAway = gps.bus.stopsAway;
-
-      // TAGO 예측(차량별로 따로 나온다)만 쓴다. GPS 정거장 수와 앞뒤가 안
-      // 맞으면("1정거장 전"인데 "14분") 같은 버스의 값이 아니므로 버리고,
-      // 그때는 시간 없이 정거장 수만 남긴다 — 지어낸 시간을 보여주지 않는
-      // 이유는 arrivalService의 같은 자리 주석 참고.
-      const tagoMinutes =
-        existing.arrtime != null ? arrivalMinutesFromSeconds(existing.arrtime) : null;
-      const usableTago =
-        tagoMinutes != null && isArrivalTimePlausible(tagoMinutes, stopsAway)
-          ? existing.arrtime
-          : undefined;
-
-      arrivalByRouteId.set(routeId, {
-        ...existing,
-        arrtime: usableTago,
-        arrprevstationcnt: stopsAway,
-      });
-    }
-  }
+  const arrivalByRouteId = new Map(
+    resolved.flatMap((result) =>
+      result.status === "fulfilled" && result.value.arrival
+        ? [[result.value.routeId, result.value.arrival] as const]
+        : [],
+    ),
+  );
 
   return staticRoutes.map((route) => {
     const live = arrivalByRouteId.get(route.id);
     return {
       routeId: `JUB${route.id}`,
       routeNo: route.number,
-      routeTp: live?.routeTp ?? "",
+      routeTp: routeTpById.get(route.id) ?? "",
       category: getRouteCategory(route.name),
-      arrtime: live?.arrtime,
-      arrprevstationcnt: live?.arrprevstationcnt,
+      // 화면은 초 단위 값을 받아 다시 분으로 내린다.
+      arrtime: live?.minutes != null ? live.minutes * 60 : undefined,
+      arrprevstationcnt: live?.stopsAway ?? undefined,
     };
   });
 }
