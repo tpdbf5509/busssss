@@ -369,7 +369,7 @@ export function RouteScreen() {
       type="button"
       onClick={() => void startFromCurrentLocation()}
       disabled={locating}
-      className="select-none touch-manipulation mb-3 w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-3 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 press"
+      className="select-none touch-manipulation mb-2 w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-4 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 press"
     >
       {locating ? (
         <Loader2 className="w-5 h-5 text-brand animate-spin" aria-hidden="true" />
@@ -407,7 +407,7 @@ export function RouteScreen() {
           onFocus={() => setActive(field)}
           placeholder={isFrom ? "출발 정류장" : "도착 정류장"}
           aria-label={isFrom ? "출발 정류장" : "도착 정류장"}
-          className="w-full h-12 bg-transparent pl-11 pr-24 text-base text-ink placeholder:text-faint focus:outline-none"
+          className="w-full h-12 bg-transparent pl-12 pr-24 text-base text-ink placeholder:text-faint focus:outline-none"
         />
         {value && (
           <button
@@ -415,7 +415,7 @@ export function RouteScreen() {
             onClick={() => clearField(field)}
             aria-label={isFrom ? "출발 정류장 지우기" : "도착 정류장 지우기"}
             /* 보이는 원 24px, ::before로 사방 10px씩 넓혀 누르는 영역 44px. */
-            className="press select-none touch-manipulation absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2.5"
+            className="press select-none touch-manipulation absolute right-4 top-1/2 -translate-y-1/2 p-2 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2.5"
           >
             <X className="w-4 h-4 text-faint" />
           </button>
@@ -469,7 +469,7 @@ export function RouteScreen() {
           작은 글씨다. 그러면 탭을 오갈 때 검은 제목이 같은 높이에 있다(5단계
           사용자 확인). 결과 목록은 아래 별도 스크롤 상자라 헤더 밑으로 비치지
           않는다. */}
-      <header className="bg-canvas px-5 pt-safe-0 pb-4 shrink-0">
+      <header className="bg-canvas px-4 pt-safe-0 pb-4 shrink-0">
         <div className="h-14 flex items-center">
           {/* 제목 높이는 버스·마이와 같다(ui.tsx TAB_TITLE_CLASS). */}
           <h1 className={TAB_TITLE_CLASS}>길찾기</h1>
@@ -480,7 +480,7 @@ export function RouteScreen() {
             바꾸기 버튼은 두 칸 사이 선 위, 지우기(X)에서 떨어진 자리에 둔다. */}
         <div className="relative mt-2 bg-surface border border-line rounded-card focus-within:ring-2 focus-within:ring-brand transition-shadow">
           {renderField("from")}
-          <div className="h-px bg-line ml-11 mr-4" aria-hidden="true" />
+          <div className="h-px bg-line ml-12 mr-4" aria-hidden="true" />
           {renderField("to")}
 
           {hasText && (
@@ -497,8 +497,8 @@ export function RouteScreen() {
         </div>
       </header>
 
-      {/* 좌우 20px. 아래 pb-5 + App 스크롤 영역의 0.5rem = 하단 탭 위 28px. */}
-      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-none px-5 pb-5">
+      {/* 좌우 16px. 아래 pb-4 + App 스크롤 영역의 0.5rem = 하단 탭 위 24px. */}
+      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-none px-4 pb-4">
         {/* 1) 정류장 이름을 치는 중: 검색 결과에서 고른다 */}
         {typing && active && (
           <>
@@ -528,10 +528,10 @@ export function RouteScreen() {
                     key={group.stations[0]?.id ?? group.name}
                     type="button"
                     onClick={() => pickGroup(active, group)}
-                    className="w-full min-h-14 px-4 py-3 text-left select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-14 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
                     <p className="text-body-strong text-ink truncate">{group.name}</p>
-                    <p className="mt-0.5 text-caption text-muted truncate tabular-nums">
+                    <p className="mt-0 text-caption text-muted truncate tabular-nums">
                       {groupCaption(group)}
                     </p>
                   </button>
@@ -551,7 +551,7 @@ export function RouteScreen() {
         )}
 
         {!typing && ready && resultStatus === "loading" && (
-          <div className="space-y-3" role="status" aria-label="경로 찾는 중">
+          <div className="space-y-2" role="status" aria-label="경로 찾는 중">
             <LoadingSkeleton className="h-28" />
             <LoadingSkeleton className="h-28" />
           </div>
@@ -571,11 +571,11 @@ export function RouteScreen() {
 
         {showsResults && (
           <div>
-            {/* 섹션 제목(Body-strong, ink)과 내용 사이 12px(6장). */}
-            <p className="text-body-strong text-ink mb-3">
+            {/* 섹션 제목(Body-strong, ink)과 내용 사이 8px(6장). */}
+            <p className="text-body-strong text-ink mb-2">
               직행 버스 {results.length}개
             </p>
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {results.map((result, index) => {
                 const key = directRouteKey(result);
                 const selected = key === selectedKey;
@@ -602,12 +602,12 @@ export function RouteScreen() {
                       type="button"
                       onClick={() => setSelectedKey(key)}
                       aria-pressed={selected}
-                      className="w-full min-h-16 px-4 py-3.5 text-left select-none touch-manipulation press-row active:bg-canvas"
+                      className="w-full min-h-16 px-4 py-4 text-left select-none touch-manipulation press-row active:bg-canvas"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-4">
                         {/* 버스 탭 검색 결과와 같은 배지: 48×36, 모서리 12px. */}
                         <div
-                          className={`min-w-12 h-9 px-1 rounded-tile flex items-center justify-center shrink-0 text-white ${
+                          className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
                             isMain ? "bg-route-main" : "bg-route-branch"
                           }`}
                         >
@@ -619,11 +619,11 @@ export function RouteScreen() {
                         <div className="flex-1 min-w-0">
                           <p className="text-body-strong text-ink truncate">
                             {result.boardStation.name}
-                            <span className="text-faint mx-1.5" aria-hidden="true">→</span>
+                            <span className="text-faint mx-2" aria-hidden="true">→</span>
                             <span className="sr-only">에서 </span>
                             {result.alightStation.name}
                           </p>
-                          <p className="mt-0.5 text-caption text-muted truncate">
+                          <p className="mt-0 text-caption text-muted truncate">
                             {result.route.start || "기점 정보 없음"} →{" "}
                             {result.route.end || "종점 정보 없음"} 방향
                           </p>
@@ -644,7 +644,7 @@ export function RouteScreen() {
                          첫 행 위와 마지막 행 아래에 선을 넣지 않아 그 예외가 필요 없다. */
                       <ol className="divide-y divide-line border-t border-line">
                         {steps.map((step, idx) => (
-                          <li key={idx} className="flex gap-3 px-4 py-3.5">
+                          <li key={idx} className="flex gap-4 px-4 py-4">
                             <div className="flex flex-col items-center">
                               {/* 단계 아이콘 타일 40px, 모서리 12px(8장). */}
                               <div
@@ -653,16 +653,16 @@ export function RouteScreen() {
                                 <StepIcon type={step.icon} />
                               </div>
                               {idx < steps.length - 1 && (
-                                <div className="w-0.5 flex-1 min-h-3 bg-line mt-1.5" aria-hidden="true" />
+                                <div className="w-0.5 flex-1 min-h-3 bg-line mt-2" aria-hidden="true" />
                               )}
                             </div>
-                            <div className="flex-1 min-w-0 pt-1.5">
+                            <div className="flex-1 min-w-0 pt-2">
                               <p className="text-body-strong text-ink">
-                                <span className="text-brand mr-1.5">{idx + 1}</span>
+                                <span className="text-brand mr-2">{idx + 1}</span>
                                 {step.title}
                               </p>
                               {step.detail && (
-                                <p className="mt-0.5 text-caption text-muted">
+                                <p className="mt-0 text-caption text-muted">
                                   {step.detail}
                                 </p>
                               )}
@@ -675,7 +675,7 @@ export function RouteScreen() {
                 );
               })}
             </ul>
-            <p className="mt-3 text-caption text-muted">
+            <p className="mt-4 text-caption text-muted">
               정거장이 적은 순서예요. 걷는 시간과 갈아타는 경로는 아직 계산하지 않아요.
             </p>
           </div>
@@ -689,12 +689,12 @@ export function RouteScreen() {
                 위쪽을 쓴다. 알약은 도착 칸을 눌렀을 때만 보여 준다. */}
             {showShortcuts && favoriteNames.length > 0 && (
               <>
-                <p className="text-body-strong text-ink mb-3">
+                <p className="text-body-strong text-ink mb-2">
                   즐겨찾기 정류장
                 </p>
                 {/* 알약 높이 40px + 위아래 2px씩 넓혀 누르는 영역 44px. 줄 사이
                     8px 안에서 이웃 줄과 겹치지 않는다. */}
-                <div className="flex flex-wrap gap-2 mb-7">
+                <div className="flex flex-wrap gap-2 mb-8">
                   {favoriteNames.map((name) => (
                     <button
                       key={name}
@@ -711,10 +711,10 @@ export function RouteScreen() {
 
             {showShortcuts && (
               <>
-                <p className="text-body-strong text-ink mb-3">
+                <p className="text-body-strong text-ink mb-2">
                   인기 목적지
                 </p>
-                <div className="flex flex-wrap gap-2 mb-7">
+                <div className="flex flex-wrap gap-2 mb-8">
                   {POPULAR_DESTINATIONS.map((dest) => (
                     <button
                       key={dest}
@@ -752,11 +752,11 @@ export function RouteScreen() {
                   />
                 </Suspense>
                 </ErrorBoundary>
-                <div className="px-4 pt-4 pb-1">
+                <div className="px-4 pt-4 pb-2">
                   <p className="text-body-strong text-ink">
                     근처 정류장 {nearbyFrom.items.length}곳을 찾았어요
                   </p>
-                  <p className="mt-0.5 text-caption text-muted">
+                  <p className="mt-0 text-caption text-muted">
                     가장 가까운 곳은 {nearbyFrom.closest.name}
                   </p>
                   <p className="text-caption text-muted tabular-nums">
@@ -767,8 +767,8 @@ export function RouteScreen() {
                 {nearbyFrom.poorAccuracy && (
                   /* 오차가 크면 이 기기가 알려 준 위치가 실제 내 위치와 다를 수 있다.
                      틀린 위치를 맞는 것처럼 보여 주지 않고, 다시 받아 보게 한다. */
-                  <div className="mx-4 mt-3 rounded-xl border border-line bg-canvas px-3 py-3 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-delay" aria-hidden="true" />
+                  <div className="mx-4 mt-4 rounded-xl border border-line bg-canvas px-4 py-2 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 mt-0 shrink-0 text-delay" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <p className="text-caption text-ink">
                         내 위치와 다를 수 있어요. 이 기기가 정확한 위치를 주지 못하고 있어요.
@@ -777,16 +777,16 @@ export function RouteScreen() {
                         type="button"
                         onClick={() => void startFromCurrentLocation()}
                         disabled={locating}
-                        className="select-none touch-manipulation mt-1 min-h-11 text-body-strong text-brand disabled:opacity-60"
+                        className="select-none touch-manipulation mt-0 min-h-11 text-body-strong text-brand disabled:opacity-60"
                       >
                         {locating ? "위치 찾는 중" : "위치 다시 찾기"}
                       </button>
                     </div>
                   </div>
                 )}
-                <ul className="mt-2 pb-1">
+                <ul className="mt-2 pb-2">
                   {nearbyFrom.items.map((it) => (
-                    <li key={it.id} className="flex items-center gap-3 px-4 py-3">
+                    <li key={it.id} className="flex items-center gap-4 px-4 py-2">
                       <span
                         className="h-6 w-6 shrink-0 rounded-md bg-brand-fill text-caption font-bold tabular-nums text-white flex items-center justify-center"
                         aria-hidden="true"
@@ -812,7 +812,7 @@ export function RouteScreen() {
                 <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-canvas flex items-center justify-center">
                   <Navigation className="w-7 h-7 text-faint" aria-hidden="true" />
                 </div>
-                <p className="text-body-strong text-ink mb-1">
+                <p className="text-body-strong text-ink mb-0">
                   출발과 도착 정류장을 골라 주세요
                 </p>
                 <p className="text-caption text-muted">

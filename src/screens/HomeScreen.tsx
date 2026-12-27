@@ -209,7 +209,7 @@ function FavoriteArrivalInfo({
 
   return (
     <>
-      <span className="h-6 flex items-center justify-end gap-1">
+      <span className="h-6 flex items-center justify-end gap-2">
         {view.chip === "delay" && (
           <AlertTriangle
             className="w-3 h-3 text-delay shrink-0"
@@ -276,14 +276,14 @@ function HomeHeader({
     PRESSABLE;
 
   return (
-    <AppHeader rowClass="justify-between gap-3">
+    <AppHeader rowClass="justify-between gap-4">
       <div className="app-header-title min-w-0">
         <button
           type="button"
           onClick={onRegion}
           /* 글자 한 줄(18px)짜리 버튼이라 투명한 ::before로 위아래 13px씩
              넓혀 누르는 영역을 44px로 만든다. 보이는 모양은 그대로다. */
-          className="press relative flex items-center gap-0.5 text-caption text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-[13px]"
+          className="press relative flex items-center gap-0 text-caption text-muted select-none touch-manipulation active:text-ink before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-[13px]"
         >
           {region}
           <ChevronDown className="w-3 h-3" aria-hidden="true" />
@@ -425,7 +425,7 @@ export function HomeScreen({
           헤더와 사이는 8px이다. 375×667에서 헤더(56) + 8 + 히어로(264) =
           328px로 첫 화면 위쪽 절반(333.5px) 안에 들어온다(12장).
           올릴 stop_route가 없으면 같은 크기의 점선 카드가 자리를 지킨다. */}
-      <section className="px-5 mt-2 shrink-0">
+      <section className="px-4 mt-2 shrink-0">
         {heroFav ? (
           <HeroArrivalCard
             /* 다른 즐겨찾기로 바뀌면 갱신 시각 같은 카드 안 상태를 새로 시작한다. */
@@ -451,20 +451,20 @@ export function HomeScreen({
           점선 추가 행은 히어로가 있을 때만 둔다. 히어로 자리가 점선 카드면
           그 카드가 이미 "등록해 주세요" 입구다. */}
       {(listFavorites.length > 0 || heroFav) && (
-        <section className="px-5 mt-7 shrink-0">
+        <section className="px-4 mt-8 shrink-0">
           {listFavorites.length > 0 && (
             <>
               {/* 섹션 제목. 예전에는 항목 이름보다 작고 연하게 뒀다(제목이
                   내용만큼 진하면 같은 무게의 글자가 반복돼 위계가 사라져서).
                   7-5는 Body-strong·ink로 제목을 세우고, 위계는 크기 대신 섹션
-                  사이 28px 여백과 흰 카드로 만든다. */}
-              <div className="flex items-center justify-between mb-3">
+                  사이 32px 여백과 흰 카드로 만든다. */}
+              <div className="flex items-center justify-between mb-2">
                 <h2 className="text-body-strong text-ink">다른 즐겨찾기</h2>
                 {/* 글자 버튼은 좌우 패딩 8px만 주고, 모자란 높이는 투명한
                     ::before로 채워 누르는 영역 44px을 맞춘다. 줄 높이가 커지지
-                    않아 제목과 카드 사이가 12px으로 유지된다. 오른쪽 패딩만큼
+                    않아 제목과 카드 사이가 8px로 유지된다. 오른쪽 패딩만큼
                     -mr-2로 당겨 "전체보기" 글자 끝을 카드 끝에 맞춘다. */}
-                <div className="flex items-center gap-1.5 -mr-2">
+                <div className="flex items-center gap-2 -mr-2">
                   <button
                     type="button"
                     onClick={() => setEditMode((v) => !v)}
@@ -555,7 +555,7 @@ export function HomeScreen({
                         /* 행 전체가 하나의 터치 영역이다. 한 카드 안의 행이라 눌렀을 때
                            크기를 줄이지 않고 배경색만 바꾼다 — 줄이면 이웃 행과 경계가
                            어긋나 보인다(예전 독립 카드 시절에는 살짝 줄였다). */
-                        className={`w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left ${ROW_PRESSABLE}`}
+                        className={`w-full min-h-16 px-4 py-2 flex items-center gap-4 text-left ${ROW_PRESSABLE}`}
                       >
                         {/* 왼쪽 배지 48×36 (7-5). 노선 번호만 크게 넣는다.
                             예전 배지는 번호 아래 본선/분선을 작게 적었는데, 7-5 배지에는
@@ -569,7 +569,7 @@ export function HomeScreen({
                                넣는 대신 핀 아이콘으로 종류를 보인다. */
                             <MapPin className="w-5 h-5" aria-hidden="true" />
                           ) : (
-                            <span className="text-body-strong font-bold tabular-nums truncate max-w-full px-1">
+                            <span className="text-body-strong font-bold tabular-nums truncate max-w-full px-2">
                               {badgeNumber}
                             </span>
                           )}
@@ -611,7 +611,7 @@ export function HomeScreen({
                              정류장 즐겨찾기는 정류장 화면으로, 노선 즐겨찾기는 노선
                              상세로 가므로 가는 곳의 이름을 쓴다(7-5). */
                           <span
-                            className={`shrink-0 flex items-center gap-0.5 text-caption text-muted ${editing ? "invisible" : ""}`}
+                            className={`shrink-0 flex items-center gap-0 text-caption text-muted ${editing ? "invisible" : ""}`}
                           >
                             {isStation ? "정류장 보기" : "노선 보기"}
                             <ChevronRight className="w-3 h-3" aria-hidden="true" />
@@ -671,7 +671,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={() => onNavigate("bus")}
-              className={`w-full h-14 rounded-card border-[1.5px] border-dashed border-faint flex items-center justify-center gap-1 text-body text-brand ${
+              className={`w-full h-14 rounded-card border-[1.5px] border-dashed border-faint flex items-center justify-center gap-2 text-body text-brand ${
                 listFavorites.length > 0 ? "mt-2" : ""
               } ${PRESSABLE}`}
             >
@@ -692,15 +692,15 @@ export function HomeScreen({
           얹었다. 7-8에 따라 흰 카드 한 장에 담고 1px 선으로 행을 나눈다 — 위
           즐겨찾기 카드와 재질을 맞추고, 가벼움은 섹션 순서(맨 아래)로 둔다. */}
       {state.recentRoutes.length > 0 && (
-        <section className="px-5 mt-7 shrink-0">
-          <h2 className="text-body-strong text-ink mb-3">최근 본 노선</h2>
+        <section className="px-4 mt-8 shrink-0">
+          <h2 className="text-body-strong text-ink mb-2">최근 본 노선</h2>
           <ul className="bg-surface rounded-card border border-line divide-y divide-line overflow-hidden">
             {state.recentRoutes.map((recent) => (
               <li key={recent.id}>
                 <button
                   type="button"
                   onClick={() => onNavigate("bus", recent.id)}
-                  className={`w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left ${ROW_PRESSABLE}`}
+                  className={`w-full min-h-16 px-4 py-2 flex items-center gap-4 text-left ${ROW_PRESSABLE}`}
                 >
                   <span className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
                     <Bus className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
@@ -730,8 +730,8 @@ export function HomeScreen({
           영역이 pb-nav-clear로 이미 비운다. 여기서 또 더하면 빈 공간이 두 번
           생긴다. (1단계 이전 화면 실측: 12개 목록을 끝까지 내려도 마지막 행과
           탭 사이가 57.7px 남았다.)
-          탭 위 틈은 섹션 사이와 같은 28px이다. pb-nav-clear가 탭 위로 0.5rem을
-          이미 남기므로 여기는 1.25rem(20px)만 둔다. */}
+          탭 위 틈은 24px이다. pb-nav-clear가 탭 위로 0.5rem을
+          이미 남기므로 여기는 1rem(16px)만 둔다. */}
       <div className="h-5 shrink-0" />
 
       <Overlay
@@ -761,7 +761,7 @@ export function HomeScreen({
         <button
           type="button"
           onClick={() => setRegionUnderDevOpen(false)}
-          className={`mt-6 w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white ${PRESSABLE}`}
+          className={`mt-6 w-full rounded-full bg-brand-fill py-4 text-body font-semibold text-white ${PRESSABLE}`}
         >
           확인
         </button>

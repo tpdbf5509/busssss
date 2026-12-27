@@ -13,7 +13,7 @@ import { nextCompact, type CompactState } from "@/lib/motion";
 export function AppHeader({
   children,
   lower,
-  rowClass = "gap-3",
+  rowClass = "gap-4",
 }: {
   children: ReactNode;
   /** 제목 줄 아래에 함께 붙어 있는 내용(노선 상세의 운행 정보). 크기는 그대로 두고 따라 올라간다. */
@@ -36,10 +36,10 @@ export function AppHeader({
   }, []);
 
   return (
-    <header ref={ref} className="app-header px-5 pt-safe-0 shrink-0">
+    <header ref={ref} className="app-header px-4 pt-safe-0 shrink-0">
       <span className="app-header-plate" aria-hidden="true" />
       <div className={`app-header-row h-14 flex items-center ${rowClass}`}>{children}</div>
-      {lower && <div className="app-header-lower pb-3">{lower}</div>}
+      {lower && <div className="app-header-lower pb-4">{lower}</div>}
     </header>
   );
 }

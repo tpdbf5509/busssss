@@ -74,29 +74,29 @@ export function AuthScreen({ notice }: AuthScreenProps = {}) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-600 to-blue-500 px-5 py-16 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-b from-blue-600 to-blue-500 px-4 py-16 flex items-center justify-center">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6">
-        <div className="text-center mb-7">
+        <div className="text-center mb-8">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
             <LockKeyhole className="w-7 h-7 text-blue-600" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">BUS STOP</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 mt-0">
             {mode === "login" ? "로그인하고 버스 정보를 이용해 주세요" : "BUS STOP 계정을 만들어 주세요"}
           </p>
         </div>
 
         {notice && !message && (
-          <div className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-            <WifiOff className="mt-0.5 w-4 h-4 shrink-0" />
+          <div className="mb-2 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-2 text-xs leading-relaxed text-amber-800">
+            <WifiOff className="mt-0 w-4 h-4 shrink-0" />
             <span>{notice}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-2">
           <label className="block">
             <span className="text-xs font-semibold text-slate-600">이메일</span>
-            <div className="mt-1.5 flex items-center gap-2 rounded-xl bg-slate-100 px-3">
+            <div className="mt-2 flex items-center gap-2 rounded-xl bg-slate-100 px-4">
               <Mail className="w-4 h-4 text-slate-400" />
               <input
                 type="email"
@@ -104,14 +104,14 @@ export function AuthScreen({ notice }: AuthScreenProps = {}) {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="이메일을 입력하세요"
-                className="w-full bg-transparent py-3 text-base outline-none"
+                className="w-full bg-transparent h-12 text-base outline-none"
               />
             </div>
           </label>
 
           <label className="block">
             <span className="text-xs font-semibold text-slate-600">비밀번호</span>
-            <div className="mt-1.5 rounded-xl bg-slate-100 px-3">
+            <div className="mt-2 rounded-xl bg-slate-100 px-4">
               <input
                 type="password"
                 required
@@ -119,13 +119,13 @@ export function AuthScreen({ notice }: AuthScreenProps = {}) {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="6자 이상 입력하세요"
-                className="w-full bg-transparent py-3 text-base outline-none"
+                className="w-full bg-transparent h-12 text-base outline-none"
               />
             </div>
           </label>
 
           {message && (
-            <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
+            <div className="rounded-xl bg-slate-50 px-4 py-2 text-xs leading-relaxed text-slate-600">
               {message}
             </div>
           )}
@@ -133,7 +133,7 @@ export function AuthScreen({ notice }: AuthScreenProps = {}) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors active:bg-blue-700 disabled:opacity-50"
+            className="w-full rounded-xl bg-blue-600 py-4 text-sm font-semibold text-white transition-colors active:bg-blue-700 disabled:opacity-50"
           >
             {loading ? "처리 중..." : mode === "login" ? "로그인" : "회원가입"}
           </button>

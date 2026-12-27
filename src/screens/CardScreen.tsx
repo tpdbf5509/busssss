@@ -43,10 +43,10 @@ export function CardScreen() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-slate-50">
-      <header className="bg-gradient-to-b from-slate-900 to-slate-800 px-5 pt-16 pb-9 text-white sticky top-0 z-30 shrink-0">
+      <header className="bg-gradient-to-b from-slate-900 to-slate-800 px-4 pt-16 pb-10 text-white sticky top-0 z-30 shrink-0">
         <h1 className="text-xl font-bold mb-4">모바일 버스카드</h1>
 
-        <div className="relative bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 rounded-2xl p-5 shadow-xl overflow-hidden">
+        <div className="relative bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 rounded-2xl p-4 shadow-xl overflow-hidden">
           <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full" />
           <div className="absolute -right-4 -bottom-10 w-24 h-24 bg-white/10 rounded-full" />
           <div className="relative">
@@ -58,24 +58,24 @@ export function CardScreen() {
               <span className="text-xs text-blue-100">{card.cardNumber}</span>
             </div>
             <div>
-              <p className="text-xs text-blue-100 mb-1">잔액</p>
+              <p className="text-xs text-blue-100 mb-0">잔액</p>
               <p className="text-3xl font-bold tracking-tight">
                 {state.cardBalance.toLocaleString()}
-                <span className="text-lg font-medium ml-1">원</span>
+                <span className="text-lg font-medium ml-2">원</span>
               </p>
             </div>
           </div>
         </div>
       </header>
       <div className="flex-1 overflow-y-auto overscroll-none">
-          <section className="px-4 -mt-4 mb-7">
-            <div className="bg-surface rounded-2xl border border-line px-4 py-4 flex items-start gap-3">
+          <section className="px-4 -mt-4 mb-8">
+            <div className="bg-surface rounded-2xl border border-line px-4 py-4 flex items-start gap-4">
               <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
                 <CreditCard className="w-4 h-4 text-amber-500" />
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-800">카드 기능은 준비중이에요</p>
-                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs text-slate-400 mt-0 leading-relaxed">
                   모바일 버스카드 연동이 아직 완료되지 않아 실제 충전·결제 기능은 사용할 수 없어요.
                   아래 화면은 미리보기용입니다.
                 </p>
@@ -83,11 +83,11 @@ export function CardScreen() {
             </div>
           </section>
 
-          <section className="px-4 mt-1"></section>
+          <section className="px-4 mt-0"></section>
 
       <section className="px-4 -mt-4">
         <div className="bg-surface rounded-2xl border border-line p-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-bold text-slate-700">충전하기</h2>
             <button
               onClick={() => {
@@ -106,7 +106,7 @@ export function CardScreen() {
                 <button
                   key={amt}
                   onClick={() => setAmount(amt)}
-                  className={`py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  className={`h-12 rounded-xl text-sm font-medium transition-colors ${
                     amount === amt
                       ? "bg-blue-600 text-white"
                       : "bg-slate-100 text-slate-600 active:bg-slate-200"
@@ -125,13 +125,13 @@ export function CardScreen() {
                   value={customInput}
                   onChange={(e) => applyCustomInput(e.target.value)}
                   placeholder="충전 금액 입력"
-                  className="w-full px-4 py-3 pr-12 bg-slate-100 rounded-xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 h-12 pr-12 bg-slate-100 rounded-xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                   원
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1.5 px-1">
+              <p className="text-[11px] text-slate-400 mt-2 px-2">
                 1,000원 단위로 입력하는 것을 권장해요
               </p>
             </div>
@@ -152,7 +152,7 @@ export function CardScreen() {
               <span className="text-2xl font-bold text-slate-900">
                 {amount.toLocaleString()}
               </span>
-              <span className="text-base text-slate-400 ml-1">원</span>
+              <span className="text-base text-slate-400 ml-2">원</span>
             </div>
             <button
               onClick={() => {
@@ -169,7 +169,7 @@ export function CardScreen() {
           <button
             onClick={handleCharge}
             disabled={charging || amount <= 0}
-            className="w-full py-3.5 bg-blue-600 text-white rounded-2xl font-semibold text-sm active:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-4 bg-blue-600 text-white rounded-2xl font-semibold text-sm active:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {charging ? (
               <>
@@ -189,30 +189,30 @@ export function CardScreen() {
       <section className="px-4 mt-4">
         <div className="grid grid-cols-2 gap-2">
           <div className="bg-white rounded-2xl p-4 border border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-1">
+            <div className="flex items-center gap-2 text-xs text-slate-400 mb-0">
               <TrendingUp className="w-3.5 h-3.5" />
               이번 주
             </div>
             <p className="text-lg font-bold text-slate-900">
               {card.weeklyUsage.toLocaleString()}
-              <span className="text-sm text-slate-400 ml-0.5">원</span>
+              <span className="text-sm text-slate-400 ml-0">원</span>
             </p>
           </div>
           <div className="bg-white rounded-2xl p-4 border border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-1">
+            <div className="flex items-center gap-2 text-xs text-slate-400 mb-0">
               <TrendingUp className="w-3.5 h-3.5" />
               이번 달
             </div>
             <p className="text-lg font-bold text-slate-900">
               {card.monthlyUsage.toLocaleString()}
-              <span className="text-sm text-slate-400 ml-0.5">원</span>
+              <span className="text-sm text-slate-400 ml-0">원</span>
             </p>
           </div>
         </div>
       </section>
 
       <section className="px-4 mt-4">
-        <div className="flex items-center gap-1.5 text-sm font-bold text-slate-700 mb-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-700 mb-2">
           <Receipt className="w-4 h-4" />
           이용 내역
         </div>
@@ -220,11 +220,11 @@ export function CardScreen() {
           {card.history.map((h, i) => (
             <div
               key={h.id}
-              className={`flex items-center justify-between px-4 py-3.5 ${
+              className={`flex items-center justify-between px-4 py-4 ${
                 i !== card.history.length - 1 ? "border-b border-slate-50" : ""
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                     h.type === "charge" ? "bg-emerald-50" : "bg-blue-50"
@@ -240,7 +240,7 @@ export function CardScreen() {
                   <p className="text-sm font-medium text-slate-800">
                     {h.type === "charge" ? "충전" : h.routeName}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{h.fromStation}</p>
+                  <p className="text-[11px] text-slate-400 mt-0">{h.fromStation}</p>
                   <p className="text-[11px] text-slate-300">{h.date}</p>
                 </div>
               </div>

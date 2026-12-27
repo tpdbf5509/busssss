@@ -70,7 +70,7 @@ function ToastCard({ toast, onGone }: { toast: ToastItem; onGone: () => void }) 
       ref={ref}
       data-state={motion}
       /* 흰 카드 + 1px line, 20px 모서리, float 그림자(6장: 하단 내비, 토스트). */
-      className="toast flex items-center gap-3 bg-surface rounded-card shadow-float border border-line px-4 py-3"
+      className="toast flex items-center gap-4 bg-surface rounded-card shadow-float border border-line px-4 py-2"
     >
       <Icon className={`w-5 h-5 ${color} shrink-0`} aria-hidden="true" />
       <span className="text-body text-ink flex-1">{toast.message}</span>

@@ -129,6 +129,7 @@ public/                manifest.json, sw.js, icons/
 
 - **React 훅을 `map` 안에서 부르지 않습니다.** 목록 항목마다 훅이 필요하면 하위 컴포넌트로 뺍니다(예: `FavoriteArrivalInfo`).
 - **`setInterval`, 이벤트 리스너는 반드시 정리(cleanup)합니다.**
+- **간격은 8의 배수만 씁니다**(padding·margin·gap·위치 띄움: 0, 8, 16, 24, 32px…, Tailwind로는 `2`·`4`·`6`·`8`·`10`·`12`). 크기·모서리·누르는 영역용 음수 값은 예외입니다(`DESIGN.md` 6장).
 - **색은 토큰만 씁니다**(7단계부터 모든 토큰이 CSS 변수라 다크 모드가 변수만 바꿔 동작한다. 새 색은 `index.css`의 `:root`와 `html.dark`에 함께 정하고 `node scripts/contrast-check.mjs`로 대비를 계산한다. **흰 글자가 올라가는 파란 면은 `bg-brand-fill`, 파란 글자·아이콘·테두리는 `brand`** — 다크에서 `brand`만 밝아진다)(`brand`, `brand-fill`, `canvas`, `surface`, `line`, `ink`, `muted`, `faint`, `pending`, `live`(글자)·`live-icon`(아이콘)·`live-bright`(점), `delay`, `route-main`, `route-branch`, `danger`, `star`, `DESIGN.md` 4장). `slate-*`, `blue-*` 같은 원시 색을 새로 쓰지 않습니다. 색약 모드 대체 색은 `index.css`의 토큰 클래스 규칙에 겁니다. 색을 바꾸면 `scripts/contrast-check.mjs`(라이트·다크·색약 네 조합, 값은 `index.css`에서 읽음)로 대비를 다시 계산합니다.
 - **모바일 기준입니다.** hover 스타일을 쓰지 않고 `active:`만 씁니다. 누르는 요소는 44×44px 이상입니다.
 - **수백 줄이 될 수 있는 목록은 `LongList`로 그립니다**(노선 454개, 정류장 약 2,600개). 전부 그리면 아이폰에서 탭 전환이 0.5초쯤 멈춥니다. 속도를 확인할 때도 운영과 같은 개수의 데이터를 넣습니다(`DESIGN.md` 12장 "탭 반응 지연").

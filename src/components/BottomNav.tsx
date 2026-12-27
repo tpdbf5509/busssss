@@ -47,7 +47,7 @@ export function BottomNav({
     // 탭 높이는 아이콘 알약(rem)이 들어 있어 큰 글씨를 따라가도록 rem(4rem)으로 둔다.
     // 바깥 상자는 좌우 12px 여백까지 덮으므로, 그 여백을 눌러도 아래 내용이
     // 눌리도록 바깥은 터치를 통과시키고 탭 카드만 받는다.
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-3 pb-nav-safe">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-nav-safe">
       <nav
         aria-label="주 메뉴"
         className="pointer-events-auto mb-[8px] h-16 grid grid-cols-4 bg-surface border border-line rounded-nav shadow-float"
