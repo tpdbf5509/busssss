@@ -36,7 +36,7 @@ src/
   components/          HeroArrivalCard·MiniRouteLine(홈 히어로), BottomNav(떠 있는 4탭), Toast,
                        ScreenStack(화면 전환), LongList(보이는 줄만 그리는 긴 목록), Overlay(서랍·시트·팝업), AppHeader(접히는 헤더),
                        ui.tsx(공통: 스켈레톤, 빈 상태, 신뢰도 칩, 토글, 뒤로 가기), RegionModal(미사용)
-  hooks/               useArrivalInfo(20초 폴링), useBusLocations(15초), useDropoffAlertMonitor, useTodayTimetable(오늘 배차시간표, 폴링 없음)
+  hooks/               useArrivalInfo(홈, 20초 폴링), useAutoRefresh(정류장 화면·길찾기, 20초), useBusLocations(15초), useDropoffAlertMonitor, useTodayTimetable(오늘 배차시간표, 폴링 없음)
   services/            arrivalService(캐시·검증), routeService, directRouteService(길찾기 직행 경로), stationService, alertMonitorService(하차 알림 20초 감시·기록), timetableService(ITS 시간표 노선당 하루 한 번 저장)
   api/                 tago.ts, jeonju.ts, jeonjuBis.ts → 모두 Supabase 프록시 경유
   lib/                 formatArrival, reliability, stopPosition, arrivalMatch(버스와 도착 시간 맞추기), arrivalPlausibility, heroArrival(히어로 상태·히어로 고르기), commute(출근·퇴근 시간대), serviceSchedule·heroSchedule(운행 전·종료·다음 출발 문구), appSettings(큰 글씨·색약·시간대), dropoffAlert(하차 알림 판정·탄 차량 고정) 등 순수 로직
@@ -69,6 +69,7 @@ public/                manifest.json, sw.js, icons/
 - **도착 분은 내림입니다**(`arrivalMinutesFromSeconds`). 반올림으로 바꾸지 않습니다. 늦게 말하면 버스를 놓치기 때문입니다.
 - `ArrivalInfo.minutes === null`은 "시간을 믿을 수 없음"입니다. 이때도 `stopsAway`는 GPS 확인 값이라 그대로 보여 줍니다.
 - `ArrivalInfo.atOrigin`은 가장 가까운 버스가 노선 첫 정류장(기점)에 서 있다는 뜻입니다. 버스 위치를 정류장 ID나 이름으로 확인한 경우만 켜집니다(순번 어림잡기로는 켜지 않음). 기점에 선 버스는 TAGO 도착 목록에 없어 시간이 비므로, 홈은 "출발 전"으로 보여 줍니다(DESIGN.md 7-3).
+- **도착 시간을 보여 주는 화면은 모두 20초마다 갱신하고, 30초 넘은 값은 지웁니다**(`lib/arrivalFreshness.ts`). 정류장 화면과 길찾기는 예전에 한 번만 받아서 버스가 코앞인데 15분으로 남았습니다(2026-12-26 제보). 화면이 숨겨지면 멈추고, 다시 열면 옛 값 대신 불러오는 중을 보여 줍니다. 정류장 화면은 "실시간 도착" 탭을 보는 동안만 갱신합니다.
 - 갱신에 실패하면 예전 값을 남기지 않습니다. 오래된 값을 보여 주는 것보다 "정보 없음"이 낫습니다.
 - 서비스워커(`public/sw.js`)는 API 응답을 캐시하지 않습니다. 화면 자산이 크게 바뀌면 `CACHE_NAME` 버전을 올립니다.
 
@@ -96,7 +97,7 @@ public/                manifest.json, sw.js, icons/
 - 시간대별 내 정류장: 마이 → 메뉴(≡)에서 켜고 끄고 시간대를 고친다. 출근·퇴근 지정은 마이 → 즐겨찾기 관리의 알약(켠 때만 보임).
 - 음성 안내: 마이 → 메뉴(≡) → "음성 안내"(기본 꺼짐). 켜면 하차 알림이 울릴 때 `lib/voiceGuide.ts`가 내용을 음성 합성(speechSynthesis, ko-KR)으로 읽고, 알람을 끄면 읽던 것도 멈춥니다. 알림의 소리 설정과는 따로입니다. 켜는 순간 한 번 읽어 보는데, iOS가 사용자가 누른 순간에만 소리를 허용하기 때문입니다. 음성 합성이 없는 기기에서는 켜지지 않고 토스트로 알립니다. 홈·도착 정보를 읽어 주지는 않습니다.
 - 큰 글씨·색약 모드: 마이 → 메뉴(≡) → 더보기. 설정(`lib/appSettings.ts`)은 앱을 열 때 `main.tsx`가 `html`에 붙이고, 마이에서 바꾸면 다시 붙입니다.
-- 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)"), 즐겨찾기·인기 목적지 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 선택한 줄에는 단계(승차 정류장·탑승·정거장 수·하차)와 승차 정류장의 지금 도착 정보를 붙입니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
+- 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)"), 즐겨찾기·인기 목적지 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 선택한 줄에는 단계(승차 정류장·탑승·정거장 수·하차)와 승차 정류장의 지금 도착 정보를 붙입니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로, 결과를 보는 동안 20초마다 다시). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
 - 화면 그리기 예외: 앱 전체와 길찾기 지도는 `ErrorBoundary`(`components/ErrorBoundary.tsx`)로 감쌉니다. 없으면 예외 하나로 앱이 통째로 지워져 하얀 화면만 남습니다(홈 화면 앱 길찾기 위치 허용 직후 실제로 겪음). 앱 전체 화면은 예외 내용을 글자로 보여 줘서 폰 캡처로 원인을 알 수 있습니다. 지도에서 예외가 나면 지도 자리만 안내 글로 바뀌고 목록은 남습니다.
 - 화면이 바뀌면 `ScreenStack`이 예전 화면을 300ms 동안 함께 그립니다. 층마다 자기 스크롤 상자라 새 화면은 맨 위에서 시작합니다. 버스 탭 안(검색 → 정류장 → 노선)도 같은 부품을 한 번 더 씁니다. 보고 있는 탭을 다시 누르면 맨 위로 올라갑니다.
 - 탭 화면(홈·버스·길찾기·마이) 머리글의 검은 제목은 같은 높이입니다. 홈은 "전주시 ▾" 아래, 길찾기는 부제 아래, 버스·마이는 `TAB_TITLE_CLASS`(ui.tsx)로 맞춥니다. 새 탭 화면도 이 규칙을 따릅니다.

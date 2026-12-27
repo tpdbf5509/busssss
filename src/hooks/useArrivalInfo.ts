@@ -5,9 +5,8 @@ import {
   type ArrivalInfo,
 } from "@/services/arrivalService";
 import { ArrivalReliabilityTracker, type ReliabilityState } from "@/lib/reliability";
+import { ARRIVAL_REFRESH_MS, isArrivalStale } from "@/lib/arrivalFreshness";
 import type { Route } from "@/types/route";
-
-const REFRESH_INTERVAL_MS = 20_000;
 
 const UNKNOWN_RELIABILITY: ReliabilityState = { source: "unknown", delayed: false };
 
@@ -24,6 +23,7 @@ export function useArrivalInfo(
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [reliability, setReliability] = useState<ReliabilityState>(UNKNOWN_RELIABILITY);
   const hasDataRef = useRef(false);
+  const receivedAtRef = useRef<number | null>(null);
   const trackerRef = useRef(new ArrivalReliabilityTracker());
   const intervalRef = useRef(interval);
   intervalRef.current = interval;
@@ -39,6 +39,19 @@ export function useArrivalInfo(
   const load = useCallback(
     async (opts?: { quiet?: boolean; force?: boolean }) => {
       if (!nodeId || !routeId) return;
+
+      // 앱을 내렸다 다시 열면 몇 분 전 시간이 남아 있다. 새 값이 올 때까지 그대로
+      // 두면 버스가 코앞인데 15분으로 보이므로, 지우고 불러오는 중으로 둔다.
+      // 그 사이 지켜보지 못했으니 지연 추적도 처음부터 다시 한다.
+      const stale = hasDataRef.current && isArrivalStale(receivedAtRef.current, Date.now());
+      if (stale) {
+        setData(null);
+        hasDataRef.current = false;
+        trackerRef.current.reset();
+        setReliability(UNKNOWN_RELIABILITY);
+        setStatus("loading");
+      }
+
       const quiet = opts?.quiet === true || hasDataRef.current;
       try {
         if (!quiet) setStatus("loading");
@@ -56,6 +69,7 @@ export function useArrivalInfo(
 
         if (info) {
           setData(info);
+          receivedAtRef.current = Date.now();
           hasDataRef.current = true;
           setStatus("success");
         } else {
@@ -106,7 +120,7 @@ export function useArrivalInfo(
     const id = setInterval(() => {
       if (!visibleRef.current) return;
       load({ quiet: true });
-    }, REFRESH_INTERVAL_MS);
+    }, ARRIVAL_REFRESH_MS);
 
     return () => clearInterval(id);
   }, [nodeId, routeId, route?.id, load]);
