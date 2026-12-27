@@ -171,7 +171,7 @@ function AppContent() {
         className="p-6"
         role="alertdialog"
         labelledBy="dropoff-alarm-title"
-        panelClass="w-full max-w-sm rounded-hero bg-surface shadow-sheet p-7 text-center"
+        panelClass="w-full max-w-sm rounded-hero bg-surface shadow-sheet p-8 text-center"
       >
         {dropoffAlarm && (
           <>
@@ -180,7 +180,7 @@ function AppContent() {
             </div>
             <div id="dropoff-alarm-title" className="text-headline font-bold text-ink">{dropoffAlarm.title}</div>
             {/* 급하게 읽어야 하는 내용이라 보조 회색이 아니라 ink로 쓴다. */}
-            <div className="mt-3 whitespace-pre-line text-body-strong text-ink">
+            <div className="mt-4 whitespace-pre-line text-body-strong text-ink">
               {dropoffAlarm.body}
             </div>
             <button
@@ -189,7 +189,7 @@ function AppContent() {
                 stopDropoffAlarm();
                 setDropoffAlarm(null);
               }}
-              className="mt-7 w-full rounded-full bg-brand-fill px-5 py-4 text-body-strong font-bold text-white press"
+              className="mt-8 w-full rounded-full bg-brand-fill px-4 py-4 text-body-strong font-bold text-white press"
             >
               알람 끄기
             </button>
@@ -212,7 +212,7 @@ function AppContent() {
       {quickViewBanner && (
         <div className="fixed top-safe-4 left-4 right-4 z-30">
           {/* 토스트와 같은 모양(흰 카드 + 1px line, 20px 모서리, float 그림자). */}
-          <div className="flex items-center gap-3 bg-surface rounded-card shadow-float border border-line px-4 py-3">
+          <div className="flex items-center gap-4 bg-surface rounded-card shadow-float border border-line px-4 py-2">
             <Info className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
             <span className="flex-1 text-body text-ink">
               지금 화면을 <strong className="font-semibold">Safari 공유 → 홈 화면에 추가</strong>로 저장하면,

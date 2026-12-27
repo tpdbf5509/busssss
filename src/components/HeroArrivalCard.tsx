@@ -110,9 +110,9 @@ const PRESS_WRAP = "press-wrap";
  * 높이 고정: 여섯 줄 모두 높이를 rem으로 정해 두고, 어느 상태든 같은 줄을
  * 채운다(DESIGN.md 7-3, 12장). 20초마다 값이 바뀌어도 카드가 움직이지 않고,
  * 큰 글씨에서는 모든 줄이 같은 비율로 커진다.
- *   1줄 2rem / 2줄 1.5rem (위 0.25rem) / 3줄 4rem (위 0.5rem)
- *   4줄 1.75rem (위 0) / 5줄 1.75rem (위 0.5rem) / 6줄 1.25rem (위 0.5rem)
- *   안쪽 여백 위아래 1.25rem → 합계 16.5rem(264px)
+ *   1줄 2rem / 2줄 1.5rem (위 0.5rem) / 3줄 4rem (위 0.5rem)
+ *   4줄 2rem (위 0) / 5줄 1.75rem (위 0.5rem) / 6줄 1.25rem (위 0.5rem)
+ *   안쪽 여백 위아래 1rem, 좌우 1.5rem → 합계 16.5rem(264px)
  */
 export function HeroArrivalCardView({
   stopName,
@@ -155,10 +155,10 @@ export function HeroArrivalCardView({
       <button
         type="button"
         onClick={onOpen}
-        className="hero-press block w-full p-5 text-left rounded-hero select-none touch-manipulation"
+        className="hero-press block w-full px-6 py-4 text-left rounded-hero select-none touch-manipulation"
       >
         {/* 1줄: 정류장 이름. 오른쪽 2.5rem은 새로고침 버튼(2rem) + 사이 0.5rem 자리 */}
-        <span className="flex items-center gap-1.5 h-8 pr-10 min-w-0">
+        <span className="flex items-center gap-2 h-8 pr-10 min-w-0">
           <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="text-body-strong truncate">{stopName}</span>
         </span>
@@ -166,8 +166,8 @@ export function HeroArrivalCardView({
         {/* 2줄: 노선 칩 + 방향.
             칩 바탕은 흰색이 아니라 검정 20%다. white/20 위 흰 글자는 3.14~3.62:1로
             4.5:1에 못 미친다. black/20이면 7.23:1, 광택이 가장 밝게 겹쳐도 6.21:1. */}
-        <span className="mt-1 flex items-center gap-2 h-6 min-w-0">
-          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-black/20 text-body-strong font-bold tabular-nums shrink-0">
+        <span className="mt-2 flex items-center gap-2 h-6 min-w-0">
+          <span className="inline-flex items-center h-6 px-2 rounded-full bg-black/20 text-body-strong font-bold tabular-nums shrink-0">
             {routeNumber}
           </span>
           {direction && <span className="text-body text-white/90 truncate">{direction}</span>}
@@ -180,7 +180,7 @@ export function HeroArrivalCardView({
 
         {/* 4줄: 남은 정거장. 3줄과 사이를 두지 않는다 — 64px 숫자 아래에
             글자 자체 여백이 있어 붙여도 답답하지 않다. */}
-        <span className="h-7 flex items-center min-w-0">
+        <span className="h-8 flex items-center min-w-0">
           {state === "loading" ? (
             <span className="block h-5 w-28 rounded-full bg-white/20 animate-pulse" />
           ) : schedule ? (
@@ -188,7 +188,7 @@ export function HeroArrivalCardView({
                항상 다 보인다. */
             <span
               key={`${schedule.sub.lead ?? ""}|${schedule.sub.text}`}
-              className="flex items-baseline gap-1.5 min-w-0 text-headline text-white/90 tabular-nums animate-fade-in"
+              className="flex items-baseline gap-2 min-w-0 text-headline text-white/90 tabular-nums animate-fade-in"
             >
               {schedule.sub.lead && <span className="truncate">{schedule.sub.lead}</span>}
               <span className="shrink-0 whitespace-nowrap">{schedule.sub.text}</span>
@@ -236,14 +236,14 @@ export function HeroArrivalCardView({
       </button>
 
       {/* 새로고침: 보이는 원은 32px, 투명한 ::before로 누르는 영역을 44px로
-          넓힌다(위아래좌우 6px). 카드 안쪽 여백(20px) 안에 들어간다. */}
+          넓힌다(위아래좌우 6px). 카드 안쪽 여백(16px) 안에 들어간다. */}
       <button
         type="button"
         onClick={onRefresh}
         disabled={refreshing}
         aria-label="새로고침"
         aria-busy={refreshing}
-        className="press absolute top-5 right-5 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center select-none touch-manipulation active:bg-white/25 before:content-[''] before:absolute before:-inset-1.5"
+        className="press absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center select-none touch-manipulation active:bg-white/25 before:content-[''] before:absolute before:-inset-1.5"
       >
         <RefreshCw
           className={`w-4 h-4 ${spinning ? "animate-spin" : ""}`}
@@ -325,7 +325,7 @@ function HeroBigRow({
   return (
     <span key={`${state}-${value}`} className="flex items-baseline whitespace-nowrap animate-fade-in">
       <span className="text-display tabular-nums">{value}</span>
-      <span className="ml-0.5 text-display-unit">{unit}</span>
+      <span className="ml-0 text-display-unit">{unit}</span>
     </span>
   );
 }
@@ -339,13 +339,13 @@ export function HeroEmptyCard({ onAdd }: { onAdd: () => void }) {
     <button
       type="button"
       onClick={onAdd}
-      className="w-full h-[16.5rem] px-5 rounded-hero bg-surface border-[1.5px] border-dashed border-faint flex flex-col items-center justify-center text-center select-none touch-manipulation press"
+      className="w-full h-[16.5rem] px-4 rounded-hero bg-surface border-[1.5px] border-dashed border-faint flex flex-col items-center justify-center text-center select-none touch-manipulation press"
     >
       <span className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center">
         <Plus className="w-6 h-6 text-brand" aria-hidden="true" />
       </span>
-      <span className="mt-3 text-body-strong text-ink">내 정류장을 등록해 주세요</span>
-      <span className="mt-1 text-caption text-muted">정류장에서 탈 버스를 고르면 여기에 바로 보여요</span>
+      <span className="mt-4 text-body-strong text-ink">내 정류장을 등록해 주세요</span>
+      <span className="mt-0 text-caption text-muted">정류장에서 탈 버스를 고르면 여기에 바로 보여요</span>
     </button>
   );
 }

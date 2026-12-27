@@ -41,9 +41,9 @@ export function RegionModal({
         onClick={onClose}
       />
       <div className="relative bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl animate-slide-up">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100">
           <h2 className="text-lg font-bold text-slate-900">지역 선택</h2>
-          <button onClick={onClose} className="p-1.5 rounded-full active:bg-slate-100">
+          <button onClick={onClose} className="p-2 rounded-full active:bg-slate-100">
             <X className="w-5 h-5 text-slate-500" />
           </button>
         </div>
@@ -54,7 +54,7 @@ export function RegionModal({
               <button
                 key={sido}
                 onClick={() => setSelectedSido(sido)}
-                className={`w-full text-left px-4 py-3.5 text-sm transition-colors flex items-center justify-between ${
+                className={`w-full text-left px-4 py-4 text-sm transition-colors flex items-center justify-between ${
                   selectedSido === sido
                     ? "bg-slate-100 text-blue-700 font-semibold"
                     : "text-slate-600 active:bg-slate-50"
@@ -72,7 +72,7 @@ export function RegionModal({
               <button
                 key={sg}
                 onClick={() => setSelectedSigungu(sg)}
-                className={`w-full text-left px-4 py-3.5 text-sm transition-colors flex items-center justify-between ${
+                className={`w-full text-left px-4 py-4 text-sm transition-colors flex items-center justify-between ${
                   selectedSigungu === sg
                     ? "bg-slate-100 text-blue-700 font-semibold"
                     : "text-slate-600 active:bg-slate-50"
@@ -88,7 +88,7 @@ export function RegionModal({
         </div>
 
         <div className="p-4 border-t border-slate-100">
-          <div className="flex items-center gap-1.5 text-sm text-slate-500 mb-3">
+          <div className="flex items-center gap-2 text-sm text-slate-500 mb-2">
             <MapPin className="w-4 h-4 text-blue-500" />
             <span className="font-medium text-slate-700">
               {selectedSido} {selectedSigungu}
@@ -96,7 +96,7 @@ export function RegionModal({
           </div>
           <button
             onClick={() => onSelect(selectedSido, selectedSigungu)}
-            className="w-full py-3.5 bg-blue-600 text-white rounded-2xl font-semibold text-sm active:bg-blue-700 transition-colors flex items-center justify-center gap-1"
+            className="w-full py-4 bg-blue-600 text-white rounded-2xl font-semibold text-sm active:bg-blue-700 transition-colors flex items-center justify-center gap-2"
           >
             이 지역으로 설정
             <ChevronRight className="w-4 h-4" />

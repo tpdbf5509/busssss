@@ -160,11 +160,11 @@
    * 대신 display-mode로 환경을 직접 구분한다. 두 경우 모두 고정값이라 부풀어
    * 오를 여지가 없다.
    * - 브라우저 탭: 하단 툴바가 이미 안전영역을 차지하므로 8px면 충분
-   * - standalone: 홈 인디케이터가 화면 하단 8~13pt 구간이라 20px면 7pt 여유를
+   * - standalone: 홈 인디케이터가 화면 하단 8~13pt 구간이라 24px면 11pt 여유를
    *   두고 완전히 비켜가고, iOS 홈 스와이프 제스처 구간(하단 ~20pt) 밖에 탭
    *   버튼이 놓여 탭이 제스처에 먹히지도 않는다.
    *
-   * standalone 20px은 앱 아래끝이 화면 맨 아래와 같다는 전제다. 4단계 전에는
+   * standalone 24px은 앱 아래끝이 화면 맨 아래와 같다는 전제다. 4단계 전에는
    * 상태바 방식(black-translucent) 때문에 iOS 26에서 앱이 화면 맨 아래보다
    * 47pt 위에서 끝나, 탭 아래에 흰 띠가 생기고 탭이 그만큼 더 떠 있었다
    * (index.html 상태바 주석).
@@ -179,15 +179,15 @@
   }
   @media (display-mode: standalone) {
     .pb-nav-safe {
-      padding-bottom: 20px;
+      padding-bottom: 24px;
     }
   }
   html.ios-standalone .pb-nav-safe {
-    padding-bottom: 20px;
+    padding-bottom: 24px;
   }
 
   /* 떠 있는 하단 탭(DESIGN.md 7-9)이 덮는 높이를 스크롤 영역 끝에 비워 둔다.
-     탭이 차지하는 높이 = pb-nav-safe(8px / 홈 화면 앱 20px) + 탭 아래 틈
+     탭이 차지하는 높이 = pb-nav-safe(8px / 홈 화면 앱 24px) + 탭 아래 틈
      8px + 탭 4rem. 여기에 0.5rem을 더 둬 마지막 항목이 탭에 딱 붙지 않게
      한다. 위 pb-nav-safe와 같은 이유로 env()를 쓰지 않고 display-mode로
      나눈 고정값을 쓴다 — calc 안에 env()를 넣지 않는다.
@@ -197,12 +197,12 @@
   }
   @media (display-mode: standalone) {
     .pb-nav-clear {
-      padding-bottom: calc(20px + 8px + 4rem + 0.5rem);
+      padding-bottom: calc(24px + 8px + 4rem + 0.5rem);
     }
   }
   /* 위 pb-nav-safe와 같은 이유로 iOS 홈 화면 앱은 클래스로도 가린다. */
   html.ios-standalone .pb-nav-clear {
-    padding-bottom: calc(20px + 8px + 4rem + 0.5rem);
+    padding-bottom: calc(24px + 8px + 4rem + 0.5rem);
   }
 
   /* 스크롤 영역: 스크롤바를 감추고 iOS 관성 스크롤을 켠다.

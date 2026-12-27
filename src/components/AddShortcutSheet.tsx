@@ -38,39 +38,39 @@ export function AddShortcutSheet({
         if (!open) onClose();
       }}
     >
-      <div className="pb-1">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="pb-2">
+        <div className="flex items-center gap-4 mb-4">
           <div className="w-10 h-10 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
             <MapPin className="w-5 h-5 text-brand" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h2 className="text-title text-ink truncate">{favorite.name} 바로가기 추가</h2>
-            <p className="text-caption text-muted mt-0.5">앱을 열지 않고 도착정보를 바로 확인해요</p>
+            <p className="text-caption text-muted mt-0">앱을 열지 않고 도착정보를 바로 확인해요</p>
           </div>
         </div>
 
-        <ol className="space-y-3 mb-6">
-          <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+        <ol className="space-y-2 mb-6">
+          <li className="flex items-start gap-4">
+            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0">
               1
             </span>
             <p className="text-body text-ink">
               아래 버튼을 눌러 이 정류장 화면으로 이동해요
             </p>
           </li>
-          <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+          <li className="flex items-start gap-4">
+            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0">
               2
             </span>
-            <p className="text-body text-ink flex items-center gap-1.5 flex-wrap">
+            <p className="text-body text-ink flex items-center gap-2 flex-wrap">
               Safari 하단의 <Share className="w-3.5 h-3.5 text-brand" aria-hidden="true" /> 공유 버튼을 눌러요
             </p>
           </li>
-          <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+          <li className="flex items-start gap-4">
+            <span className="w-5 h-5 rounded-full bg-brand-soft text-brand text-micro tabular-nums flex items-center justify-center shrink-0 mt-0">
               3
             </span>
-            <p className="text-body text-ink flex items-center gap-1.5 flex-wrap">
+            <p className="text-body text-ink flex items-center gap-2 flex-wrap">
               <PlusSquare className="w-3.5 h-3.5 text-brand" aria-hidden="true" /> "홈 화면에 추가"를 선택하면 완료돼요
             </p>
           </li>
@@ -83,7 +83,7 @@ export function AddShortcutSheet({
         <button
           type="button"
           onClick={() => window.location.assign(shortcutUrl)}
-          className="w-full rounded-full bg-brand-fill py-3.5 text-body font-semibold text-white press"
+          className="w-full rounded-full bg-brand-fill py-4 text-body font-semibold text-white press"
         >
           {favorite.name} 화면으로 이동
         </button>
@@ -91,8 +91,8 @@ export function AddShortcutSheet({
           type="button"
           onClick={onClose}
           /* 글자 버튼. 예전 연회색 글자(흰 면 위 2.6:1)는 읽기 어려워 ink로
-             올렸다. 높이 44px 이상(py-3 + 21px). */
-          className="press w-full mt-2 py-3 text-body text-ink active:bg-canvas rounded-full"
+             올렸다. 높이 44px 이상(py-2 + 21px). */
+          className="press w-full mt-2 py-2 text-body text-ink active:bg-canvas rounded-full"
         >
           나중에 하기
         </button>

@@ -88,16 +88,16 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    // 맨 아래 pb-5(20px): App의 스크롤 영역(pb-nav-clear)이 하단 탭 위로 남기는
-    // 0.5rem과 더해 마지막 카드와 탭 사이가 홈과 같은 28px이 된다.
-    <div className="bg-canvas pb-5">
+    // 맨 아래 pb-4(16px): App의 스크롤 영역(pb-nav-clear)이 하단 탭 위로 남기는
+    // 0.5rem과 더해 마지막 카드와 탭 사이가 홈과 같은 24px이 된다.
+    <div className="bg-canvas pb-4">
       {/* 공통 얇은 헤더(DESIGN.md 8장): canvas 바탕, 안전영역 + 3.5rem, 제목
           Title, 아래 1px 선 없음. 예전에는 흰 바탕 + 아래 선 + 최소 4rem
           윗여백(pt-safe-16)이었다. 이 화면은 App 스크롤 영역 안에서
           스크롤되므로 헤더가 sticky다 — 불투명한 canvas 바탕이라 스크롤 중에도
           밑으로 지나가는 카드가 비치지 않는다. */}
-      <AppHeader rowClass="justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+      <AppHeader rowClass="justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             {/* 알림은 하단 탭에서 빠졌다(DESIGN.md 7-9). 하단 탭에 이 화면의
                 자리가 없으니, 들어온 곳으로 돌아가는 버튼을 위쪽에 둔다. 예전에는
                 홈 헤더의 벨과 홈 빠른 실행에서 들어왔고, 빠른 실행을 지운 뒤로는
@@ -120,13 +120,13 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
           </button>
       </AppHeader>
         {notifPermission !== "granted" && (
-          <div className="mx-5 mt-2 p-4 bg-surface border border-line rounded-card flex items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
+          <div className="mx-4 mt-2 p-4 bg-surface border border-line rounded-card flex items-center justify-between gap-4">
+            <div className="flex items-start gap-4 min-w-0">
               {/* 아이콘 타일은 7-8과 같은 36px(brand-soft + brand 18px). */}
               <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
                 <Bell className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
               </div>
-              <p className="text-caption text-muted pt-0.5">
+              <p className="text-caption text-muted pt-0">
                 실제 하차 알림을 받으려면 브라우저 알림 권한이 필요해요.
               </p>
             </div>
@@ -134,21 +134,21 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
                 brand-soft 알약으로 바꾸고, 높이 32px + 위아래 6px로 44px. */}
             <button
               onClick={handleRequestPermission}
-              className="press relative select-none touch-manipulation shrink-0 h-8 px-3 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+              className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
             >
               허용하기
             </button>
           </div>
         )}
 
-      {/* 섹션 제목은 Body-strong ink, 제목과 내용 사이 12px, 섹션 사이 28px(6장).
+      {/* 섹션 제목은 Body-strong ink, 제목과 내용 사이 8px, 섹션 사이 32px(6장).
           예전 제목은 12px muted였다. */}
-      <section className={`px-5 ${notifPermission !== "granted" ? "pt-7" : "pt-2"}`}>
-        <div className="flex items-center justify-between mb-3">
+      <section className={`px-4 ${notifPermission !== "granted" ? "pt-8" : "pt-2"}`}>
+        <div className="flex items-center justify-between mb-2">
           <h2 className="text-body-strong text-ink">하차 알림 설정</h2>
           <button
             onClick={() => setShowAdd(true)}
-            className="press relative select-none touch-manipulation flex items-center gap-1 h-8 px-3 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+            className="press relative select-none touch-manipulation flex items-center gap-2 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             추가
@@ -159,8 +159,8 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
           /* 빈 상태는 점선 카드(8장). 홈의 빈 히어로 카드(7-3)와 같은 문법:
              흰 카드 + 1.5px faint 점선, 56px brand-soft 원 + brand 아이콘,
              제목 Body-strong ink. 예전에는 실선 카드에 흐린(faint) 글자였다. */
-          <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-7 flex flex-col items-center text-center">
-            <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-3">
+          <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-8 flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-2">
               <Bell className="w-6 h-6 text-brand" aria-hidden="true" />
             </div>
             <p className="text-body-strong text-ink">설정된 하차 알림이 없어요</p>
@@ -192,13 +192,13 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
         )}
       </section>
 
-      <section className="px-5 mt-7">
-        <h2 className="text-body-strong text-ink mb-3">알림 센터</h2>
+      <section className="px-4 mt-8">
+        <h2 className="text-body-strong text-ink mb-2">알림 센터</h2>
         {records.length === 0 ? (
           /* 알림 센터의 빈 상태도 같은 점선 카드다. 예전에는 카드 없이
              큰 여백(EmptyState)만 있어 위 섹션과 모양이 달랐다. */
-          <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-7 flex flex-col items-center text-center">
-            <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-3">
+          <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-8 flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-2">
               <BellIcon className="w-6 h-6 text-brand" aria-hidden="true" />
             </div>
             <p className="text-body-strong text-ink">알림이 없어요</p>
@@ -233,8 +233,8 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
                     ? "text-live-icon"
                     : "text-delay";
               return (
-              <div key={r.id} className="min-h-16 flex items-start gap-3 px-4 py-3.5">
-                <Icon className={`w-4.5 h-4.5 mt-0.5 shrink-0 ${tone}`} aria-hidden="true" />
+              <div key={r.id} className="min-h-16 flex items-start gap-4 px-4 py-4">
+                <Icon className={`w-4.5 h-4.5 mt-0 shrink-0 ${tone}`} aria-hidden="true" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p
@@ -250,8 +250,8 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
                       </span>
                     )}
                   </div>
-                  <p className="text-caption text-muted mt-0.5">{r.body}</p>
-                  <p className="text-micro font-medium text-muted tabular-nums mt-1">{r.time}</p>
+                  <p className="text-caption text-muted mt-0">{r.body}</p>
+                  <p className="text-micro font-medium text-muted tabular-nums mt-0">{r.time}</p>
                 </div>
               </div>
               );
@@ -322,14 +322,14 @@ function AlertCard({
   const vehicleMode = alertVehicleMode(alert);
   return (
     <div className="px-4 py-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-0">
             {/* alert.routeName은 route.name("본선104")을 그대로 담고 있다.
                 그대로 쓰면 분류와 번호가 한 단어로 붙어 읽히고, 같은 노선이
                 버스 화면("104번 본선")과 다르게 보인다. 표시만 맞춘다 —
                 저장된 값은 건드리지 않는다. */}
-            <span className="flex items-baseline gap-1.5">
+            <span className="flex items-baseline gap-2">
               <span className="text-body-strong text-ink">
                 {alert.routeNumber ? `${alert.routeNumber}번` : alert.routeName}
               </span>
@@ -348,7 +348,7 @@ function AlertCard({
               {alert.active ? "활성" : "꺼짐"}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-caption text-muted min-w-0">
+          <div className="flex items-center gap-2 text-caption text-muted min-w-0">
             <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span className="font-medium truncate">{alert.targetStation}</span>
             <span className="shrink-0">하차</span>
@@ -363,7 +363,7 @@ function AlertCard({
               기다리는 동안은 이 줄 대신 아래 안내가 보인다. 글자 줄(18px)에
               ::before로 위아래 14px씩 더해 누르는 영역 46px. */}
           {vehicleMode !== "awaiting" && (
-            <div className="flex items-center gap-1.5 mt-1 text-caption text-muted min-w-0">
+            <div className="flex items-center gap-2 mt-0 text-caption text-muted min-w-0">
               <BusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="tabular-nums truncate">
                 {vehicleMode === "bound" ? `${vehicleLabel(alert.vehicleNo!)} 기준` : "모든 버스 기준"}
@@ -371,7 +371,7 @@ function AlertCard({
               <button
                 onClick={onPickVehicle}
                 aria-label={vehicleMode === "bound" ? "탄 버스 바꾸기" : "탄 버스 고르기"}
-                className="press relative shrink-0 ml-1 select-none touch-manipulation text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3.5"
+                className="press relative shrink-0 ml-2 select-none touch-manipulation text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3.5"
               >
                 {vehicleMode === "bound" ? "바꾸기" : "버스 고르기"}
               </button>
@@ -390,7 +390,7 @@ function AlertCard({
           고르는 버튼을 카드 안에 둔다. 버튼은 섹션 "추가"와 같은 brand-soft
           알약(높이 32px + 위아래 6px로 44px). */}
       {vehicleMode === "awaiting" && (
-        <div className="flex items-center justify-between gap-3 mt-3">
+        <div className="flex items-center justify-between gap-4 mt-4">
           {/* 한 줄씩 짧게 둔다. 길게 쓰면 버튼 옆에서 "전/에는"처럼 낱말이
               갈라져, 줄바꿈도 낱말 단위(break-keep)로 한다. */}
           <div className="min-w-0 break-keep">
@@ -399,15 +399,15 @@ function AlertCard({
           </div>
           <button
             onClick={onPickVehicle}
-            className="press relative select-none touch-manipulation shrink-0 h-8 px-3 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+            className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
           >
             버스 고르기
           </button>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mt-3 pt-3 border-t border-line">
-        <span className="flex items-center gap-1 text-caption text-muted">
+      <div className="flex items-center gap-4 mt-4 pt-4 border-t border-line">
+        <span className="flex items-center gap-2 text-caption text-muted">
           <MapPin className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
           <span className="tabular-nums">{alert.stopsBefore}정거장 전</span>
         </span>
@@ -416,11 +416,11 @@ function AlertCard({
         <div className="flex items-center gap-2 ml-auto">
           {alert.sound && <Volume2 className="w-3.5 h-3.5 text-muted" aria-label="소리 알림" />}
           {alert.vibrate && <Vibrate className="w-3.5 h-3.5 text-muted" aria-label="진동 알림" />}
-          {/* 아이콘 16px + 안쪽 6px = 28px, ::before로 사방 8px 더해 44px. */}
+          {/* 아이콘 16px + 안쪽 8px = 32px, ::before로 사방 8px 더해 48px. */}
           <button
             onClick={onRemove}
             aria-label="알림 삭제"
-            className="press relative p-1.5 -m-1.5 ml-0 rounded-full select-none touch-manipulation text-faint active:text-danger before:content-[''] before:absolute before:-inset-2"
+            className="press relative p-2 -m-1.5 ml-0 rounded-full select-none touch-manipulation text-faint active:text-danger before:content-[''] before:absolute before:-inset-2"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -517,7 +517,7 @@ function AddAlertModal({
 
   return (
     <>
-        <div className="px-5 py-4 border-b border-line sticky top-0 bg-surface z-10 flex items-center gap-2">
+        <div className="px-4 py-4 border-b border-line sticky top-0 bg-surface z-10 flex items-center gap-2">
           {step !== "route" && (
             <button
               onClick={() => {
@@ -534,7 +534,7 @@ function AddAlertModal({
               }}
               aria-label="이전 단계"
               /* 보이는 크기 28px, ::before로 사방 8px 더해 누르는 영역 44px. */
-              className="press relative select-none touch-manipulation p-1 -ml-1 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-2"
+              className="press relative select-none touch-manipulation p-2 -ml-1 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-2"
             >
               <ArrowLeft className="w-5 h-5 text-ink" aria-hidden="true" />
             </button>
@@ -548,20 +548,20 @@ function AddAlertModal({
         </div>
 
         {step === "route" && (
-          <div className="px-4 py-3">
-            <div className="relative mb-3">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
+          <div className="px-4 py-2">
+            <div className="relative mb-2">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="노선번호 검색"
-                className="w-full pl-9 pr-9 py-2.5 bg-canvas rounded-full text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full pl-10 pr-10 h-12 bg-canvas rounded-full text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
               />
               {query && (
                 <button
                   onClick={() => setQuery("")}
                   aria-label="검색어 지우기"
-                  className="select-none touch-manipulation absolute right-3 top-1/2 -translate-y-1/2 before:content-[''] before:absolute before:-inset-3.5"
+                  className="select-none touch-manipulation absolute right-4 top-1/2 -translate-y-1/2 before:content-[''] before:absolute before:-inset-3.5"
                 >
                   <X className="w-4 h-4 text-faint" />
                 </button>
@@ -571,7 +571,7 @@ function AddAlertModal({
               /* 값이 들어올 때 목록이 튀지 않도록 완성된 모양과 같게 깔아 둔다. */
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="min-h-16 px-3 py-3 flex items-center gap-3">
+                  <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
                     <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
@@ -590,13 +590,13 @@ function AddAlertModal({
                       setSelectedRoute(route);
                       setStep("stop");
                     }}
-                    className="w-full min-h-16 flex items-center gap-3 px-3 py-3 text-left select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-16 flex items-center gap-4 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
                     {/* 버스 검색 결과와 같은 7-5 배지(48×36, 번호만). 본선/분선은
                         화면 읽기용 글자로 남긴다. 예전 40px 배지의 12px 번호는
                         px라 큰 글씨를 따라가지 않았다. */}
                     <div
-                      className={`min-w-12 h-9 px-1 rounded-tile flex items-center justify-center shrink-0 text-white ${
+                      className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
                         isMain ? "bg-route-main" : "bg-route-branch"
                       }`}
                     >
@@ -625,14 +625,14 @@ function AddAlertModal({
         )}
 
         {step === "stop" && (
-          <div className="px-4 py-3">
+          <div className="px-4 py-2">
             <p className="text-caption text-muted mb-2">
               {selectedRoute?.name || selectedRoute?.number} · 내릴 정류장을 고르세요
             </p>
             {stopsStatus === "loading" && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="min-h-12 px-3 py-3 flex items-center gap-3">
+                  <div key={i} className="min-h-12 px-4 py-2 flex items-center gap-4">
                     <LoadingSkeleton className="w-7 h-7 shrink-0 rounded-full" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
@@ -653,7 +653,7 @@ function AddAlertModal({
                       const index = indexOfStopByOrder(stops, stop.order);
                       setStep(index > 0 ? "vehicle" : "options");
                     }}
-                    className="w-full min-h-12 flex items-center gap-3 px-3 py-3 text-left select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-12 flex items-center gap-4 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
                     <span className="text-micro font-medium text-muted tabular-nums w-6 shrink-0">{stop.order}</span>
                     <span className="text-body text-ink flex-1">{stop.name}</span>
@@ -666,9 +666,9 @@ function AddAlertModal({
         )}
 
         {step === "vehicle" && selectedRoute && selectedStop && stops && (
-          /* 맨 아래가 "잘 모르겠어요" 줄이라, 알림 설정 단계(py-5)처럼 아래를
-             20px 띄워 홈 인디케이터 쪽에 붙지 않게 한다. */
-          <div className="px-4 pt-3 pb-5 break-keep">
+          /* 맨 아래가 "잘 모르겠어요" 줄이라, 알림 설정 단계(py-4)처럼 아래를
+             16px 띄워 홈 인디케이터 쪽에 붙지 않게 한다. */
+          <div className="px-4 pt-4 pb-4 break-keep">
             <p className="text-caption text-muted">
               {selectedRoute.name || selectedRoute.number} · 지금 탄 버스를 골라 주세요
             </p>
@@ -690,12 +690,12 @@ function AddAlertModal({
         )}
 
         {step === "options" && selectedRoute && selectedStop && (
-          <div className="px-5 py-5 space-y-5">
-            <div className="bg-canvas rounded-tile p-3">
+          <div className="px-4 py-4 space-y-4">
+            <div className="bg-canvas rounded-tile p-4">
               <p className="text-body-strong text-ink">
                 {selectedRoute.name || `${selectedRoute.number}번`}
               </p>
-              <p className="text-caption text-muted mt-0.5">
+              <p className="text-caption text-muted mt-0">
                 하차: {selectedStop.name}
                 {targetIndex >= 0 && ` (${targetIndex + 1}번째 정류장)`}
               </p>
@@ -715,7 +715,7 @@ function AddAlertModal({
             </div>
 
             <div>
-              <label className="text-caption text-muted mb-1.5 block">
+              <label className="text-caption text-muted mb-2 block">
                 몇 정거장 전에 알릴까요?
               </label>
               <div className="flex items-center gap-2">
@@ -743,16 +743,16 @@ function AddAlertModal({
               {stopNotFound ? (
                 /* 저장을 막는 안내라 눈에 띄어야 한다. 4-2에서 빨강은 점과 아이콘에만
                    쓰므로, 예전 빨강·주황 글자를 둘 다 지연 의심 색(delay, 4.8:1)으로 맞춘다. */
-                <p className="text-caption text-delay mt-1.5">
+                <p className="text-caption text-delay mt-2">
                   이 정류장의 위치 정보를 확인하지 못했어요. 다른 정류장을 골라주세요.
                 </p>
               ) : isFirstStopOfRoute ? (
-                <p className="text-caption text-delay mt-1.5">
+                <p className="text-caption text-delay mt-2">
                   이 정류장은 노선의 첫 정류장이라 하차 알림을 설정할 수 없어요. 다른 정류장을 골라주세요.
                 </p>
               ) : (
                 stopsBeforeMax < 10 && (
-                  <p className="text-caption text-muted mt-1.5">
+                  <p className="text-caption text-muted mt-2">
                     선택한 정류장 앞에 정거장이 {stopsBeforeMax}개뿐이라 최대 {stopsBeforeMax}정거장 전까지 설정할 수 있어요
                   </p>
                 )
@@ -779,14 +779,14 @@ function AddAlertModal({
             <div className="flex gap-2 pt-2">
               <button
                 onClick={onClose}
-                className="press select-none touch-manipulation flex-1 py-3 bg-canvas text-ink rounded-full text-body active:bg-line"
+                className="press select-none touch-manipulation flex-1 h-12 bg-canvas text-ink rounded-full text-body active:bg-line"
               >
                 취소
               </button>
               <button
                 onClick={handleSave}
                 disabled={stopsBeforeDisabled}
-                className="select-none touch-manipulation flex-1 py-3 bg-brand-fill text-white rounded-full text-body font-semibold press disabled:opacity-40"
+                className="select-none touch-manipulation flex-1 h-12 bg-brand-fill text-white rounded-full text-body font-semibold press disabled:opacity-40"
               >
                 설정 완료
               </button>
@@ -848,9 +848,9 @@ function VehicleChoices({
     return (
       <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="min-h-16 px-3 py-3 flex items-center gap-3">
+          <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
             <LoadingSkeleton className="w-9 h-9 rounded-tile shrink-0" />
-            <div className="flex-1 space-y-1.5">
+            <div className="flex-1 space-y-2">
               <LoadingSkeleton className="h-4 w-20" />
               <LoadingSkeleton className="h-3 w-32" />
             </div>
@@ -864,8 +864,8 @@ function VehicleChoices({
     <div>
       {unavailable ? (
         /* 다른 빈 상태와 같은 점선 카드(8장). */
-        <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-7 flex flex-col items-center text-center">
-          <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-3">
+        <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-8 flex flex-col items-center text-center">
+          <div className="w-14 h-14 rounded-full bg-brand-soft flex items-center justify-center mb-2">
             <BusIcon className="w-6 h-6 text-brand" aria-hidden="true" />
           </div>
           <p className="text-body-strong text-ink">
@@ -873,7 +873,7 @@ function VehicleChoices({
               ? "지금 운행 중인 버스가 보이지 않아요"
               : "버스 위치를 불러오지 못했어요"}
           </p>
-          <p className="text-caption text-muted mt-1">
+          <p className="text-caption text-muted mt-0">
             {unavailable === "empty" ? "버스에 탄 뒤 다시 불러와 주세요" : "잠시 후 다시 불러와 주세요"}
           </p>
           <button
@@ -895,7 +895,7 @@ function VehicleChoices({
                   <button
                     key={v.vehicleNo}
                     onClick={() => onPick(v.vehicleNo)}
-                    className="w-full min-h-16 flex items-center gap-3 px-3 py-3 text-left select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-16 flex items-center gap-4 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
                     <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
                       <BusIcon className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
@@ -933,7 +933,7 @@ function VehicleChoices({
           보이도록 목록 상자 밖, 맨 아래에 둔다. */}
       <button
         onClick={() => onPick(null)}
-        className="mt-2 w-full min-h-16 flex items-center gap-3 px-3 py-3 bg-surface rounded-card border border-line text-left select-none touch-manipulation press active:bg-canvas"
+        className="mt-2 w-full min-h-16 flex items-center gap-4 px-4 py-2 bg-surface rounded-card border border-line text-left select-none touch-manipulation press active:bg-canvas"
       >
         <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
           <HelpCircle className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
@@ -975,19 +975,19 @@ function VehiclePickSheet({
 
   return (
     <>
-        <div className="px-5 py-4 border-b border-line sticky top-0 bg-surface z-10">
+        <div className="px-4 py-4 border-b border-line sticky top-0 bg-surface z-10">
           <h2 className="text-title text-ink">탄 버스 선택</h2>
-          <p className="text-caption text-muted mt-0.5 truncate">
+          <p className="text-caption text-muted mt-0 truncate">
             {alert.routeNumber ? `${alert.routeNumber}번` : alert.routeName} · {alert.targetStation} 하차
           </p>
         </div>
 
-        <div className="px-4 py-3 break-keep">
+        <div className="px-4 py-2 break-keep">
           <p className="text-caption text-muted mb-2">
             지금 탄 버스를 골라 주세요. 고른 버스가 가까워질 때만 울려요.
           </p>
           {status === "error" ? (
-            <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-7 flex flex-col items-center text-center">
+            <div className="bg-surface rounded-card border-[1.5px] border-dashed border-faint px-6 py-8 flex flex-col items-center text-center">
               <p className="text-body-strong text-ink">노선 정보를 불러오지 못했어요</p>
               <button
                 onClick={retry}
@@ -1007,9 +1007,9 @@ function VehiclePickSheet({
           ) : (
             <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="min-h-16 px-3 py-3 flex items-center gap-3">
+                <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
                   <LoadingSkeleton className="w-9 h-9 rounded-tile shrink-0" />
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex-1 space-y-2">
                     <LoadingSkeleton className="h-4 w-20" />
                     <LoadingSkeleton className="h-3 w-32" />
                   </div>
@@ -1019,10 +1019,10 @@ function VehiclePickSheet({
           )}
         </div>
 
-        <div className="px-4 pt-1 pb-5">
+        <div className="px-4 pt-2 pb-4">
           <button
             onClick={onClose}
-            className="press select-none touch-manipulation w-full py-3 bg-canvas text-ink rounded-full text-body active:bg-line"
+            className="press select-none touch-manipulation w-full h-12 bg-canvas text-ink rounded-full text-body active:bg-line"
           >
             닫기
           </button>

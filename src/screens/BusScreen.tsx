@@ -263,7 +263,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                 예전에는 흰 바탕 + 아래 선 + 최소 4rem 윗여백(pt-safe-16)이었다.
                 전환 알약과 검색창은 제목 줄 아래, 같은 canvas 판 안에 둔다.
                 목록은 아래 별도 스크롤 상자라 헤더 밑으로 비쳐 들어오지 않는다. */}
-            <header className="bg-canvas px-5 pt-safe-0 pb-4 shrink-0">
+            <header className="bg-canvas px-4 pt-safe-0 pb-4 shrink-0">
               <div className="h-14 flex items-center">
                 {/* 제목 높이는 홈 "BUS STOP"과 같다(ui.tsx TAB_TITLE_CLASS). */}
                 <h1 className={TAB_TITLE_CLASS}>버스 검색</h1>
@@ -276,20 +276,17 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                   위 mt-2: 제목을 홈 높이로 내리면서(TAB_TITLE_CLASS) 제목과 이 알약
                   사이가 7px로 좁아졌다. 홈 히어로·마이 프로필 카드처럼 제목 줄 아래
                   8px을 띄워 제목 아래 간격을 15px로 맞춘다(5단계). */}
-              <div className="relative flex bg-line rounded-full p-1 mt-2 mb-3">
+              <div className="relative flex bg-line rounded-full p-2 mt-2 mb-2">
                 <SegmentPill second={searchTab === "station"} />
                 <button
                   onClick={() => {
                     setSearchTab("route");
                     setQuery("");
                   }}
-                  /* 흰 알약의 크기는 그대로 두고 세로로만 투명하게 넓혀 누르는
-                     영역을 44px 이상으로 만든다. 알약을 키우면 세그먼트 전체와
-                     아래 검색 입력이 함께 내려간다. 예전에는 알약을 38px로 보고
-                     3px씩 넓혔는데, 실제 알약은 37px(py-2 + 글자 21px)이라 43px에
-                     그쳤다(5단계 실측). 4px씩 넓혀 45px(큰 글씨 48px)이다. 바깥 틀
-                     안쪽 여백(p-1)과 같은 값이라 틀 밖으로는 나가지 않는다. */
-                  className={`relative flex-1 py-2 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1 ${
+                  /* 알약 높이 32px(h-8), 틀 안쪽 여백 8px(p-2)이라 틀 높이는 48px이다.
+                     투명한 ::before로 위아래 8px씩 넓혀 누르는 영역은 48px이고,
+                     여백과 같은 값이라 틀 밖으로 나가지 않는다. */
+                  className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
                     searchTab === "route"
                       ? "text-brand font-semibold"
                       : "text-ink"
@@ -307,8 +304,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                      아래 검색 입력이 함께 내려간다. 예전에는 알약을 38px로 보고
                      3px씩 넓혔는데, 실제 알약은 37px(py-2 + 글자 21px)이라 43px에
                      그쳤다(5단계 실측). 4px씩 넓혀 45px(큰 글씨 48px)이다. 바깥 틀
-                     안쪽 여백(p-1)과 같은 값이라 틀 밖으로는 나가지 않는다. */
-                  className={`relative flex-1 py-2 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1 ${
+                     안쪽 여백(p-2)과 같은 값이라 틀 밖으로는 나가지 않는다. */
+                  className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
                     searchTab === "station"
                       ? "text-brand font-semibold"
                       : "text-ink"
@@ -331,7 +328,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                       ? "노선번호 또는 기점·종점명"
                       : "정류장명 (예: 전주역, 시청)"
                   }
-                  className="w-full pl-10 pr-10 py-3 bg-surface border border-line rounded-full text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand transition-shadow"
+                  className="w-full pl-10 pr-10 h-12 bg-surface border border-line rounded-full text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand transition-shadow"
                 />
                 {query && (
                   <button
@@ -352,9 +349,9 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               )}
             </header>
 
-            {/* 좌우 20px(6장 화면 여백). 아래 pb-5 + App 스크롤 영역이 남기는
-                0.5rem = 마지막 카드와 하단 탭 사이 28px(3단계와 같은 값). */}
-            <div data-scroll-root className="flex-1 overflow-y-auto overscroll-none px-5 pb-5">
+            {/* 좌우 16px(6장 화면 여백). 아래 pb-4 + App 스크롤 영역이 남기는
+                0.5rem = 마지막 카드와 하단 탭 사이 24px. */}
+            <div data-scroll-root className="flex-1 overflow-y-auto overscroll-none px-4 pb-4">
         {searchTab === "route" && (
           <>
             {status === "loading" && (
@@ -362,7 +359,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                  값이 들어올 때 목록이 튀지 않는다. */
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="min-h-16 px-4 py-3 flex items-center gap-3">
+                  <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
                     <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
@@ -392,7 +389,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     tabIndex={0}
                     onClick={() => openRoute(route)}
                     onKeyDown={(e) => e.key === "Enter" && openRoute(route)}
-                    className="w-full min-h-16 px-4 py-3 text-left cursor-pointer flex items-center gap-3 select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-16 px-4 py-2 text-left cursor-pointer flex items-center gap-4 select-none touch-manipulation press-row active:bg-canvas"
                   >
                     {/* 검색 결과는 여러 노선을 스크롤하며 비교하는 화면이라
                         한 항목이 차지하는 높이가 중요하다. 배지를 왼쪽으로
@@ -408,7 +405,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                       const isMain = label === "본선";
                       return (
                         <div
-                          className={`min-w-12 h-9 px-1 rounded-tile flex items-center justify-center shrink-0 text-white ${
+                          className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
                             isMain ? "bg-route-main" : "bg-route-branch"
                           }`}
                         >
@@ -421,7 +418,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     })()}
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 text-body-strong min-w-0">
+                      <div className="flex items-center gap-2 text-body-strong min-w-0">
                         <span className="text-ink truncate">
                           {route.start || "기점 정보 없음"}
                         </span>
@@ -430,7 +427,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                           {route.end || "종점 정보 없음"}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-caption text-muted truncate">
+                      <p className="mt-0 text-caption text-muted truncate">
                         첫차 {route.firstBus} · 막차 {route.lastBus} · 배차{" "}
                         {route.interval}
                       </p>
@@ -443,7 +440,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                          행보다 우선해야 한다. 오른쪽은 판이 overflow-hidden이라
                          12px 밖에 여유가 없어(실측) 8px만 넓히고 모자란 만큼을
                          행 안쪽(왼쪽 12px)으로 가져온다. */
-                      className="press relative p-1 -m-1 rounded-full active:bg-canvas shrink-0 before:content-[''] before:absolute before:-inset-y-2.5 before:-left-3 before:-right-2"
+                      className="press relative p-2 -m-1 rounded-full active:bg-canvas shrink-0 before:content-[''] before:absolute before:-inset-y-2.5 before:-left-3 before:-right-2"
                     >
                       <Star
                         className={`w-4 h-4 transition-colors ${
@@ -466,7 +463,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
             {(stationStatus === "idle" || stationStatus === "loading") && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="min-h-16 px-4 py-3 flex items-center gap-3">
+                  <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
                     <LoadingSkeleton className="w-9 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
@@ -497,7 +494,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     tabIndex={0}
                     onClick={() => openStation(station)}
                     onKeyDown={(e) => e.key === "Enter" && openStation(station)}
-                    className="w-full min-h-16 px-4 py-3 flex items-center gap-3 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-16 px-4 py-2 flex items-center gap-4 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
                   >
                     {/* 정류장 결과는 홈 최근 본 노선(7-8)과 같은 36px 아이콘 타일
                         (brand-soft + brand 아이콘 18px). 예전에는 회색 타일에
@@ -510,7 +507,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                         {station.name}
                       </p>
                       {station.arsId && (
-                        <p className="text-caption text-muted mt-0.5">
+                        <p className="text-caption text-muted mt-0">
                           정류장번호 {station.arsId}
                         </p>
                       )}
@@ -519,7 +516,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                       onClick={(e) => toggleStationFavorite(station, e)}
                       aria-label={isStationFavorited(station.id) ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가"}
                       /* 위와 같은 이유로 오른쪽은 6px만, 왼쪽은 10px 넓힌다. */
-                      className="press relative p-1.5 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-y-2 before:-left-2.5 before:-right-1.5"
+                      className="press relative p-2 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-y-2 before:-left-2.5 before:-right-1.5"
                     >
                       <Star
                         className={`w-4 h-4 transition-colors ${
@@ -639,7 +636,7 @@ function StationRouteCard({
            고정폭 열에 두면 배지와 시간이 화면 양 끝으로 갈라져 한 카드가 두
            덩어리로 읽혔다. 배지 옆에 세로로 쌓으면 배지 -> 방향 -> 시간으로
            시선이 한 줄기로 내려간다(홈 즐겨찾기 카드와 같은 문법). */
-        className="w-full text-left flex items-center gap-3.5 select-none touch-manipulation press-row active:bg-canvas rounded-card py-4 pl-4 pr-12"
+        className="w-full text-left flex items-center gap-4 select-none touch-manipulation press-row active:bg-canvas rounded-card py-4 pl-4 pr-12"
       >
         {/* 배지 색은 4-2(본선 brand, 분선 route-branch 초록. 예전에는 live와 같은
             값이었고, 녹색 복원 뒤로는 한 단계 밝은 emerald-600), 모서리는 노선 배지의 12px.
@@ -649,7 +646,7 @@ function StationRouteCard({
             isMain ? "bg-route-main" : "bg-route-branch"
           }`}
         >
-          <span className="text-body-strong font-bold text-white tabular-nums truncate max-w-full px-1">
+          <span className="text-body-strong font-bold text-white tabular-nums truncate max-w-full px-2">
             {sr.routeNo}
           </span>
           <span className="sr-only">{sr.category}</span>
@@ -672,7 +669,7 @@ function StationRouteCard({
               변하지 않게 한다(20초마다 갱신된다). 예전 26px 숫자(px라 큰 글씨를
               따라가지 않았다)는 5장 "목록의 도착 분" Title로 바꿨다. 높이도
               rem(h-6 = Title 한 줄)이라 큰 글씨에서 함께 커진다. */}
-          <div className="mt-0.5 flex items-baseline gap-2 min-w-0 h-6">
+          <div className="mt-0 flex items-baseline gap-2 min-w-0 h-6">
             <span
               className={`text-title tabular-nums shrink-0 ${etaTone}`}
             >
@@ -688,7 +685,7 @@ function StationRouteCard({
           {/* 신뢰도 칩 자리(높이 20px)를 늘 잡아 둔다. 예전에는 칩이 있을 때만
               줄이 생겨, 불러오는 중 모양(칩 자리 12px)에서 값으로 바뀔 때 카드가
               커졌다(1단계 리뷰에서 남은 항목). */}
-          <div className="mt-1 h-5">
+          <div className="mt-0 h-5">
             {hasLiveInfo && <ReliabilityTag reliability={reliability} />}
           </div>
         </div>
@@ -974,8 +971,8 @@ const isAllRouteFavorited = (route: Route) =>
   const restRoutes = routesWithInfo.slice(HERO_COUNT);
 
   return (
-    // 맨 아래 pb-5: App 스크롤 영역이 남기는 0.5rem과 더해 하단 탭 위 28px.
-    <div className="bg-canvas pb-5">
+    // 맨 아래 pb-4: App 스크롤 영역이 남기는 0.5rem과 더해 하단 탭 위 24px.
+    <div className="bg-canvas pb-4">
       {/* 얇은 헤더(8장 공통 헤더와 같은 문법): canvas 바탕, 안전영역 + 3.5rem,
           아래 선 없음. 이 화면은 App 스크롤 영역 안에서 스크롤되므로 헤더가
           sticky다 — canvas 바탕이 불투명해 밑으로 지나가는 카드가 비치지 않는다.
@@ -1001,12 +998,12 @@ const isAllRouteFavorited = (route: Route) =>
 
       {/* 탭. 버스 검색의 노선/정류장 전환과 같은 모양(8장): line 틀 + 흰 알약.
           누르는 영역도 같다: 알약 37px을 위아래 4px씩 넓혀 45px(5단계에서 3px → 4px). */}
-      <div className="px-5 pt-2">
-        <div className="relative flex bg-line rounded-full p-1">
+      <div className="px-4 pt-2">
+        <div className="relative flex bg-line rounded-full p-2">
           <SegmentPill second={detailTab === "all"} />
           <button
             onClick={() => setDetailTab("arrival")}
-            className={`relative flex-1 py-2 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1 ${
+            className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
               detailTab === "arrival"
                 ? "text-brand font-semibold"
                 : "text-ink"
@@ -1017,7 +1014,7 @@ const isAllRouteFavorited = (route: Route) =>
 
           <button
             onClick={() => setDetailTab("all")}
-            className={`relative flex-1 py-2 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1 ${
+            className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
               detailTab === "all"
                 ? "text-brand font-semibold"
                 : "text-ink"
@@ -1028,7 +1025,7 @@ const isAllRouteFavorited = (route: Route) =>
         </div>
       </div>
 
-      <div className="px-5 pt-4">
+      <div className="px-4 pt-4">
 
         {/* ========================= */}
         {/* 실시간 도착 탭 */}
@@ -1042,21 +1039,21 @@ const isAllRouteFavorited = (route: Route) =>
               /* 줄마다 실제 카드와 같은 높이의 자리를 잡는다: 방향 줄(Body-strong
                  한 줄 = 1.5em), 도착 줄(h-6), 칩 줄(h-5). 예전에는 막대 높이를
                  px로 따로 맞춰 칩 줄이 12px뿐이었고, 값이 들어오면 카드가 커졌다. */
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="bg-surface rounded-card border border-line py-4 pl-4 pr-12 flex items-center gap-3.5"
+                    className="bg-surface rounded-card border border-line py-4 pl-4 pr-12 flex items-center gap-4"
                   >
                     <LoadingSkeleton className="w-14 h-14 rounded-tile shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="text-body-strong h-[1.5em] flex items-center">
                         <LoadingSkeleton className="h-4 w-[7.5rem]" />
                       </div>
-                      <div className="mt-0.5 h-6 flex items-center">
+                      <div className="mt-0 h-6 flex items-center">
                         <LoadingSkeleton className="h-5 w-[5.5rem]" />
                       </div>
-                      <div className="mt-1 h-5">
+                      <div className="mt-0 h-5">
                         <LoadingSkeleton className="h-5 w-[3.25rem] rounded-full" />
                       </div>
                     </div>
@@ -1084,7 +1081,7 @@ const isAllRouteFavorited = (route: Route) =>
                  한 판 안에 구분선으로 나누면 설정 목록처럼 읽혀서 어느 카드의
                  도착 시간인지가 눈에 안 들어온다. 카드를 띄우고 사이를 벌린다
                  (홈 즐겨찾기와 같은 문법). */
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {heroRoutes.length > 0 && (
                   <>
                     {heroRoutes.map((sr) => (
@@ -1134,7 +1131,7 @@ const isAllRouteFavorited = (route: Route) =>
                   <button
                     type="button"
                     onClick={() => setShowMoreRoutes((v) => !v)}
-                    className="press relative w-full flex items-center justify-center gap-1 pt-1 pb-2 text-caption text-muted active:text-ink before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2"
+                    className="press relative w-full flex items-center justify-center gap-2 pt-2 pb-2 text-caption text-muted active:text-ink before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2"
                   >
                     {showMoreRoutes ? "접기" : `다른 노선 ${restRoutes.length}개 더 보기`}
                     <ChevronDown
@@ -1158,7 +1155,7 @@ const isAllRouteFavorited = (route: Route) =>
                  값이 들어올 때 목록이 튀지 않는다. */
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="min-h-16 px-4 py-3 flex items-center gap-3">
+                  <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
                     <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                     <LoadingSkeleton className="h-4 w-4 rounded-full shrink-0" />
@@ -1194,14 +1191,14 @@ const isAllRouteFavorited = (route: Route) =>
                       tabIndex={0}
                       onClick={() => onSelectRoute(route)}
                       onKeyDown={(e) => e.key === "Enter" && onSelectRoute(route)}
-                      className="w-full min-h-16 px-4 py-3 text-left flex items-center gap-3 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
+                      className="w-full min-h-16 px-4 py-2 text-left flex items-center gap-4 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
                     >
                       {/* 노선 검색 결과와 같은 배지를 쓴다. 같은 것(노선)을
                           두 화면에서 다르게 그릴 이유가 없다. 4단계부터 그 배지가
                           7-5 배지(48×36, 번호만)가 되어 본선/분선은 화면 읽기용
                           글자로만 남는다. 예전에는 배지 안 작은 글자로 보였다. */}
                       <div
-                        className={`min-w-12 h-9 px-1 rounded-tile flex items-center justify-center shrink-0 text-white ${
+                        className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
                           isMain ? "bg-route-main" : "bg-route-branch"
                         }`}
                       >
@@ -1229,8 +1226,8 @@ const isAllRouteFavorited = (route: Route) =>
                             e.stopPropagation();
                             handleAllRouteClick(route);
                           }}
-                          /* 검색 결과의 별과 같은 이유·같은 값(오른쪽 여유 12px). */
-                          className="press relative p-1 -m-1 shrink-0 rounded-full active:bg-canvas touch-manipulation before:content-[''] before:absolute before:-inset-y-2.5 before:-left-3 before:-right-2"
+                          /* 검색 결과의 별과 같은 이유·같은 값(오른쪽 여유 16px). */
+                          className="press relative p-2 -m-1 shrink-0 rounded-full active:bg-canvas touch-manipulation before:content-[''] before:absolute before:-inset-y-2.5 before:-left-3 before:-right-2"
                           aria-label="즐겨찾기"
                         >
                           <Star
@@ -1353,8 +1350,8 @@ const handleStopClick = async (stop: BusStop) => {
 
  
   return (
-    // 맨 아래 pb-5: App 스크롤 영역이 남기는 0.5rem과 더해 하단 탭 위 28px.
-    <div className="bg-canvas pb-5">
+    // 맨 아래 pb-4: App 스크롤 영역이 남기는 0.5rem과 더해 하단 탭 위 24px.
+    <div className="bg-canvas pb-4">
       {/* 얇은 헤더(정류장 상세와 같음): canvas 바탕, 제목 줄 안전영역 + 3.5rem,
           아래 선 없음, sticky. 예전에는 흰 바탕 + 아래 선 + pt-safe-14였다.
           운행 정보 줄과 배차시간 버튼은 예전처럼 헤더 안에 함께 붙어 있다. */}
@@ -1363,7 +1360,7 @@ const handleStopClick = async (stop: BusStop) => {
           <>
             {/* 값이 없는 항목은 라벨만 남아 "-" 하나가 줄 끝에 떠 있었다.
                 있는 것만 쓴다. */}
-            <div className="flex items-center gap-4 mt-1 text-caption text-muted">
+            <div className="flex items-center gap-4 mt-0 text-caption text-muted">
               <span>첫차 {route.firstBus}</span>
               <span>막차 {route.lastBus}</span>
               <span>배차 {route.interval}</span>
@@ -1375,7 +1372,7 @@ const handleStopClick = async (stop: BusStop) => {
                  파란 글씨를 쓰면 도착 시간과 같은 무게로 읽힌다. 예전에는 회색
                  면으로 내렸고, canvas 헤더 위인 지금은 흰 면 + 1px line + ink
                  글자로 낮춘다(검색창과 같은 full 모서리). */
-              className="press relative mt-3 w-full flex items-center justify-center gap-1.5 py-2.5 bg-surface border border-line text-ink rounded-full text-body font-semibold active:bg-canvas select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5"
+              className="press relative mt-4 w-full flex items-center justify-center gap-2 h-12 bg-surface border border-line text-ink rounded-full text-body font-semibold active:bg-canvas select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5"
             >
               <Clock className="w-4 h-4 text-faint" aria-hidden="true" />
               배차시간 보기
@@ -1388,7 +1385,7 @@ const handleStopClick = async (stop: BusStop) => {
           {/* 예전에는 "본선104"처럼 분류와 번호가 붙어 한 단어로 읽혔다.
               번호를 제목으로 세우고 분류는 옆의 작은 태그로 내린다. */}
           <div className="app-header-title flex-1 min-w-0">
-            <h1 className="flex items-baseline gap-1.5 text-title text-ink">
+            <h1 className="flex items-baseline gap-2 text-title text-ink">
               {route.number}번
               <span className="text-caption text-muted">
                 {getRouteCategory(route.name)}
@@ -1447,7 +1444,7 @@ const handleStopClick = async (stop: BusStop) => {
           글자가 상태를 말하므로 색만으로 구분하지 않는다.
           초록 점은 4단계에서 진한 live(emerald-700)였는데, 녹색 복원 작업에서
           글자가 없는 점이라 밝은 live-bright(emerald-500)로 바꿨다. */}
-      <div className="px-5 pt-1 min-h-[1.125rem] flex items-center gap-1.5">
+      <div className="px-4 pt-2 min-h-[1.125rem] flex items-center gap-2">
         <span
           aria-hidden="true"
           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -1484,7 +1481,7 @@ const handleStopClick = async (stop: BusStop) => {
         )}
       </div>
 
-      <div className="px-5 pt-3">
+      <div className="px-4 pt-4">
         {status === "loading" && (
           <div className="space-y-2">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -1501,18 +1498,18 @@ const handleStopClick = async (stop: BusStop) => {
             {/* 세로선은 정류장 점의 가운데(점 16px의 절반 = 0.5rem)를 지난다.
                 예전에는 left 19px라 점 가운데(8px)에서 11px 비껴 지나갔다.
                 위아래는 첫 점과 마지막 점의 가운데쯤(1.25rem)에서 끝낸다. */}
-            <div className="absolute left-[calc(0.5rem-1px)] top-5 bottom-5 w-0.5 bg-line" aria-hidden="true" />
-            <div className="space-y-1">
+            <div className="absolute left-[calc(0.5rem-1px)] top-4 bottom-4 w-0.5 bg-line" aria-hidden="true" />
+            <div className="space-y-2">
             {stops.map((stop, stopIndex) => {
                 const stopBuses = busesByStopIndex.get(stopIndex) ?? [];
                 const hasBus = stopBuses.length > 0;
 
                 return (
-                  <div key={`${stop.order}-${stop.id}`} className="relative flex items-start gap-3">
+                  <div key={`${stop.order}-${stop.id}`} className="relative flex items-start gap-4">
                     {/* 정류장 점: 버스가 있으면 brand로 채우고(예전 밝은 파랑은
                         흰 글자 대비 3.7:1), 없으면 흰 면 + faint 테두리. */}
                     <div
-                      className={`relative z-10 mt-3 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-normal ${
+                      className={`relative z-10 mt-4 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-normal ${
                         hasBus ? "bg-brand border-brand scale-125" : "bg-surface border-faint scale-100"
                       }`}
                     >
@@ -1527,7 +1524,7 @@ const handleStopClick = async (stop: BusStop) => {
                       disabled={addingStopId === stop.id}
                       /* 행 사이 간격이 4px뿐이라 위아래 2px씩만 넓힌다. 이웃 행과
                          맞닿기는 해도 겹치지는 않는다(간격 4 -> 0). */
-                      className="relative flex-1 flex items-center justify-between py-2.5 px-3 rounded-tile active:bg-surface press-row text-left select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5"
+                      className="relative flex-1 flex items-center justify-between py-2 px-4 rounded-tile active:bg-surface press-row text-left select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5"
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-micro font-medium text-muted tabular-nums w-5 shrink-0">
@@ -1539,7 +1536,7 @@ const handleStopClick = async (stop: BusStop) => {
                         {hasBus && (
                           <span
                             key={stopBuses[0].vehicleNo}
-                            className="flex items-center gap-1 bg-brand-fill text-white text-micro px-1.5 rounded-full animate-stop-badge-in"
+                            className="flex items-center gap-2 bg-brand-fill text-white text-micro px-2 rounded-full animate-stop-badge-in"
                           >
                             <Navigation className="w-2.5 h-2.5" aria-hidden="true" />
                             {stopBuses[0].vehicleNo || "버스"}
@@ -1685,7 +1682,7 @@ function DispatchScheduleModal({
 
   return (
     <>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line">
+        <div className="flex items-center justify-between px-4 py-4 border-b border-line">
           <div className="flex items-center gap-2">
             <Clock className="w-5 h-5 text-brand" aria-hidden="true" />
             <h2 className="text-title text-ink">배차시간</h2>
@@ -1693,14 +1690,14 @@ function DispatchScheduleModal({
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="press relative p-1.5 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-1.5"
+            className="press relative p-2 rounded-full active:bg-canvas before:content-[''] before:absolute before:-inset-1.5"
           >
             <X className="w-5 h-5 text-muted" />
           </button>
         </div>
 
-        <div className="px-5 py-4 border-b border-line">
-          <div className="flex items-center gap-2 mb-3">
+        <div className="px-4 py-4 border-b border-line">
+          <div className="flex items-center gap-2 mb-2">
             {/* route.name은 "본선104"라 그대로 쓰면 번호가 두 번 나오고
                 분류와 번호가 한 단어로 붙는다. 노선 상세 제목과 같은 표기로
                 맞춘다 — 같은 노선이 화면마다 다르게 보이면 안 된다. */}
@@ -1710,36 +1707,36 @@ function DispatchScheduleModal({
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <div className="bg-canvas rounded-tile p-3 text-center">
-              <div className="flex items-center justify-center mb-1">
+            <div className="bg-canvas rounded-tile p-4 text-center">
+              <div className="flex items-center justify-center mb-0">
                 <Calendar className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
               </div>
-              <p className="text-micro font-medium text-muted mb-0.5">첫차</p>
+              <p className="text-micro font-medium text-muted mb-0">첫차</p>
               <p className="text-body font-bold text-ink tabular-nums">{route.firstBus}</p>
             </div>
-            <div className="bg-canvas rounded-tile p-3 text-center">
-              <div className="flex items-center justify-center mb-1">
+            <div className="bg-canvas rounded-tile p-4 text-center">
+              <div className="flex items-center justify-center mb-0">
                 <Calendar className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
               </div>
-              <p className="text-micro font-medium text-muted mb-0.5">막차</p>
+              <p className="text-micro font-medium text-muted mb-0">막차</p>
               <p className="text-body font-bold text-ink tabular-nums">{route.lastBus}</p>
             </div>
-            <div className="bg-canvas rounded-tile p-3 text-center">
-              <div className="flex items-center justify-center mb-1">
+            <div className="bg-canvas rounded-tile p-4 text-center">
+              <div className="flex items-center justify-center mb-0">
                 <Clock className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
               </div>
-              <p className="text-micro font-medium text-muted mb-0.5">배차간격</p>
+              <p className="text-micro font-medium text-muted mb-0">배차간격</p>
               <p className="text-body font-bold text-brand tabular-nums">{route.interval}</p>
             </div>
           </div>
           {intervalInfo && (
-            <p className="text-caption text-muted mt-3 text-center">
+            <p className="text-caption text-muted mt-4 text-center">
               {intervalInfo.min}분 ~ {intervalInfo.max}분 간격으로 운행합니다
             </p>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4">
           {realStatus === "loading" && (
             <div className="grid grid-cols-4 gap-2">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -1750,10 +1747,10 @@ function DispatchScheduleModal({
 
           {realStatus === "success" && realSchedule && (
             <>
-              <h3 className="text-body-strong text-ink mb-3 flex items-center gap-1.5">
+              <h3 className="text-body-strong text-ink mb-2 flex items-center gap-2">
                 <Navigation className="w-4 h-4 text-brand" aria-hidden="true" />
                 실제 배차시간표
-                <span className="inline-flex items-center h-5 px-2 rounded-full bg-brand-soft text-brand text-micro ml-1">
+                <span className="inline-flex items-center h-5 px-2 rounded-full bg-brand-soft text-brand text-micro ml-2">
                   공식 데이터
                 </span>
               </h3>
@@ -1782,14 +1779,14 @@ function DispatchScheduleModal({
                 <p className="text-caption text-muted mt-2">토요일 미운행: {realSchedule.satSkip}</p>
               )}
               {realSchedule.holidaySkip && (
-                <p className="text-caption text-muted mt-1">일요일(공휴일) 미운행: {realSchedule.holidaySkip}</p>
+                <p className="text-caption text-muted mt-0">일요일(공휴일) 미운행: {realSchedule.holidaySkip}</p>
               )}
             </>
           )}
 
           {realStatus === "unavailable" && (
             <>
-              <h3 className="text-body-strong text-ink mb-3 flex items-center gap-1.5">
+              <h3 className="text-body-strong text-ink mb-2 flex items-center gap-2">
                 <Navigation className="w-4 h-4 text-brand" aria-hidden="true" />
                 예상 출발 시간표
               </h3>

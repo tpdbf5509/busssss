@@ -186,17 +186,17 @@ export function MyScreen() {
     <div className="h-full flex flex-col overflow-hidden bg-canvas">
       {/* 공통 얇은 헤더(DESIGN.md 8장): canvas 바탕, 안전영역 + 3.5rem, 제목
           Title, 아래 선 없음. 예전에는 넓은 파란 머리(bg-brand-fill, pt-safe-16 +
-          pb-9) 안에 프로필이 있었고 즐겨찾기 카드가 그 위로 겹쳐 올라왔다.
+          pb-10) 안에 프로필이 있었고 즐겨찾기 카드가 그 위로 겹쳐 올라왔다.
           4-6 "넓은 파랑 면은 히어로 하나뿐"에 맞춰 파란 면을 걷고, 프로필은
           아래 흰 카드로 옮겼다. */}
 
       {/* 예전에는 이 상자가 overflow-hidden이라, 큰 글씨처럼 내용이 길어지면
           아래쪽이 스크롤되지 않고 잘렸다. 세로로 스크롤되게 바꾼다. 맨 아래는
-          pb-5 + App 스크롤 영역의 0.5rem = 하단 탭 위 28px. */}
-      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-contain pb-5">
+          pb-4 + App 스크롤 영역의 0.5rem = 하단 탭 위 24px. */}
+      <div data-scroll-root className="flex-1 overflow-y-auto overscroll-contain pb-4">
         {/* 머리글은 스크롤 상자 안에서 위에 붙어 있다. 내리면 접히고, 접힌 만큼 아래
             내용이 더 보인다(AppHeader). 예전에는 상자 밖에 고정돼 있었다. */}
-        <AppHeader rowClass="justify-between gap-3">
+        <AppHeader rowClass="justify-between gap-4">
           {/* 제목 높이는 홈 "BUS STOP"과 같다(ui.tsx TAB_TITLE_CLASS). 설정 메뉴
               버튼은 홈의 원형 버튼처럼 제목 줄 가운데에 그대로 둔다. */}
           <h1 className={`app-header-title ${TAB_TITLE_CLASS}`}>마이</h1>
@@ -216,8 +216,8 @@ export function MyScreen() {
           </button>
           </div>
         </AppHeader>
-        <section className="px-5 pt-2">
-          <div className="bg-surface rounded-card border border-line p-4 flex items-center gap-3">
+        <section className="px-4 pt-2">
+          <div className="bg-surface rounded-card border border-line p-4 flex items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-brand-soft text-brand flex items-center justify-center text-title shrink-0" aria-hidden="true">
               승
             </div>
@@ -226,7 +226,7 @@ export function MyScreen() {
               {/* 지역은 전주시 고정이다. 모든 API가 JEONJU_CITY_CODE로 나가기
                   때문에 다른 지역을 골라도 전주 데이터만 나온다. 고를 수 있는
                   것처럼 보이지 않도록 표시 전용으로 둔다(홈 화면도 동일). */}
-              <p className="flex items-center gap-1 text-caption text-muted mt-0.5">
+              <p className="flex items-center gap-2 text-caption text-muted mt-0">
                 <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 {state.region.sido} {state.region.sigungu}
               </p>
@@ -234,13 +234,13 @@ export function MyScreen() {
           </div>
         </section>
 
-        <section className="px-5 mt-7">
-          {/* 제목은 홈 섹션과 같은 문법: 카드 위 Body-strong ink, 내용과 12px.
+        <section className="px-4 mt-8">
+          {/* 제목은 홈 섹션과 같은 문법: 카드 위 Body-strong ink, 내용과 8px.
               예전에는 카드 안에 항목 이름보다 작고 연한 제목(12px muted + 별)을
               뒀다 — 같은 무게면 위계가 사라진다는 이유였다. 제목을 카드 밖으로
               빼면 항목과 섞이지 않아 6장 섹션 제목 크기를 그대로 쓸 수 있다. */}
           <h2 className="text-body-strong text-ink">즐겨찾기 관리</h2>
-          <p className="text-caption text-muted mt-0.5 mb-3">항목을 눌러 이름을 바꿀 수 있어요</p>
+          <p className="text-caption text-muted mt-0 mb-2">항목을 눌러 이름을 바꿀 수 있어요</p>
           {/* 카드 안에서 행마다 둥근 상자를 그리고 사이를 띄우면 항목이 따로
               떠 있는 것처럼 보인다. 한 판 안에서 구분선으로만 나눈다
               (홈 화면의 즐겨찾기와 같은 문법). */}
@@ -248,11 +248,11 @@ export function MyScreen() {
             {state.favorites.length === 0 ? (
               <p className="text-body text-muted text-center py-6">즐겨찾기가 없어요</p>
             ) : (
-              <div className="max-h-60 overflow-y-auto overscroll-contain divide-y divide-line">
+              <div className="divide-y divide-line">
               {state.favorites.map((fav) => (
                   <div
                     key={fav.id}
-                    className="min-h-16 flex items-center gap-3 px-4 py-3 select-none touch-manipulation"
+                    className="min-h-16 flex items-center gap-4 px-4 py-2 select-none touch-manipulation"
                   >
                     {/* 7-8과 같은 36px 아이콘 타일(brand-soft + brand 18px).
                         예전 회색 타일은 흰 판 위에서 거의 보이지 않았다. */}
@@ -281,20 +281,20 @@ export function MyScreen() {
                           aria-label="즐겨찾기 이름"
                           placeholder="이름"
                           enterKeyHint="done"
-                          className="min-w-0 flex-1 px-2.5 py-1.5 bg-canvas rounded-tile text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
+                          className="min-w-0 flex-1 px-2 py-2 bg-canvas rounded-tile text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                         {/* 아이콘만 있으면 어느 쪽이 저장인지 알 수 없다. 글자를 쓴다.
                             두 버튼은 높이 32px 알약 + 위아래 6px로 누르는 영역 44px. */}
                         <button
                           type="submit"
-                          className="press relative select-none touch-manipulation shrink-0 h-8 px-3 rounded-full bg-brand-fill text-white text-caption font-semibold active:bg-brand-fill-deep before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+                          className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-fill text-white text-caption font-semibold active:bg-brand-fill-deep before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
                         >
                           저장
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="press relative select-none touch-manipulation shrink-0 h-8 px-2.5 rounded-full text-caption text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+                          className="press relative select-none touch-manipulation shrink-0 h-8 px-2 rounded-full text-caption text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
                         >
                           취소
                         </button>
@@ -324,7 +324,7 @@ export function MyScreen() {
                           {/* 출근·퇴근 지정(6단계). 시간대 기능을 켠 때, 남은 분이 있는
                               정류장+노선에만 보인다. 한 시간대에는 하나만 지정된다. */}
                           {settings.commuteSwitch && fav.type === "stop_route" && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
                               {(["morning", "evening"] as const).map((slot) => (
                                 <CommutePill
                                   key={slot}
@@ -345,40 +345,43 @@ export function MyScreen() {
                             </div>
                           )}
                         </div>
-                        {/* 세 버튼은 아이콘 16px + 안쪽 6px = 28px이고, ::before로
-                            사방 8px씩 넓혀 누르는 영역 44px. 동작 아이콘이라
-                            faint(비활성 표시)가 아니라 muted다. */}
-                        {/* 바로가기는 Safari의 "홈 화면에 추가"로 만드는 웹 전용 기능이라
-                            휴대폰 앱(Capacitor)에서는 할 수 없어 버튼을 숨긴다. */}
-                        {!Capacitor.isNativePlatform() && (
+                        <div className="flex shrink-0 items-center gap-2 -mr-2">
+                          {/* 세 버튼은 아이콘 16px + 안쪽 8px = 32px이고, ::before로
+                              사방 6px씩 넓혀 누르는 영역 44px. 사이는 8px로 묶어
+                              큰 글씨에서 이름 자리가 좁아지지 않게 한다. 동작 아이콘이라
+                              faint(비활성 표시)가 아니라 muted다. */}
+                          {/* 바로가기는 Safari의 "홈 화면에 추가"로 만드는 웹 전용 기능이라
+                              휴대폰 앱(Capacitor)에서는 할 수 없어 버튼을 숨긴다. */}
+                          {!Capacitor.isNativePlatform() && (
+                            <button
+                              onClick={() => {
+                                setShortcutFavorite(fav);
+                                setShortcutOpen(true);
+                              }}
+                              className="press relative p-2 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-1.5"
+                              aria-label="홈 화면 바로가기 추가"
+                            >
+                              <Smartphone className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => startEdit(fav.id, fav.label)}
+                            aria-label="이름 바꾸기"
+                            className="press relative p-2 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-1.5"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
                           <button
                             onClick={() => {
-                              setShortcutFavorite(fav);
-                              setShortcutOpen(true);
+                              dispatch({ type: "REMOVE_FAVORITE", id: fav.id });
+                              showToast("삭제했어요");
                             }}
-                            className="press relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-2"
-                            aria-label="홈 화면 바로가기 추가"
+                            aria-label="즐겨찾기 삭제"
+                            className="press relative p-2 text-muted active:text-danger active:bg-canvas rounded-full before:content-[''] before:absolute before:-inset-1.5"
                           >
-                            <Smartphone className="w-4 h-4" aria-hidden="true" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
-                        )}
-                        <button
-                          onClick={() => startEdit(fav.id, fav.label)}
-                          aria-label="이름 바꾸기"
-                          className="press relative p-1.5 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-2"
-                        >
-                          <Pencil className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            dispatch({ type: "REMOVE_FAVORITE", id: fav.id });
-                            showToast("삭제했어요");
-                          }}
-                          aria-label="즐겨찾기 삭제"
-                          className="press relative p-1.5 text-muted active:text-danger active:bg-canvas rounded-full before:content-[''] before:absolute before:-inset-2"
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden="true" />
-                        </button>
+                        </div>
                       </>
                     )}
                   </div>
@@ -388,7 +391,7 @@ export function MyScreen() {
           </div>
         </section>
 
-        <p className="text-center text-caption text-muted pt-7">BUS STOP v1.0.0</p>
+        <p className="text-center text-caption text-muted pt-8">BUS STOP v1.0.0</p>
       </div>
 
       {/* 닫아도 지우지 않고 open만 끈다. 바로 지우면 시트가 내려가는 움직임 없이 사라진다. */}
@@ -415,11 +418,11 @@ export function MyScreen() {
         panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-6 shadow-sheet"
       >
         <h2 className="text-title text-ink mb-2">로그아웃 할까요?</h2>
-        <p className="text-body text-muted mb-5">로컬 설정은 유지됩니다.</p>
+        <p className="text-body text-muted mb-4">로컬 설정은 유지됩니다.</p>
         <div className="flex gap-2">
           <button
             onClick={() => setLogoutConfirmOpen(false)}
-            className="press flex-1 py-3 bg-canvas text-ink rounded-full text-body active:bg-line"
+            className="press flex-1 h-12 bg-canvas text-ink rounded-full text-body active:bg-line"
           >
             취소
           </button>
@@ -427,7 +430,7 @@ export function MyScreen() {
               쓰기로 해서 brand로 바꿨다. 로컬 데이터는 지워지지 않는 동작이다. */}
           <button
             onClick={performLogout}
-            className="flex-1 py-3 bg-brand-fill text-white rounded-full text-body font-semibold press"
+            className="flex-1 h-12 bg-brand-fill text-white rounded-full text-body font-semibold press"
           >
             로그아웃
           </button>
@@ -439,9 +442,9 @@ export function MyScreen() {
         variant="sheet"
         layerClass="z-[55]"
         onDismiss={() => setHelpOpen(false)}
-        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-5 shadow-sheet"
+        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md p-4 shadow-sheet"
       >
-        <h2 className="text-title text-ink mb-3">도움말</h2>
+        <h2 className="text-title text-ink mb-2">도움말</h2>
         <ul className="space-y-2 text-body text-muted">
           {/* 3단계에서 알림이 하단 탭에서 빠져 홈의 종 버튼과 "하차 알림"
               바로가기로 옮겨 갔고, 카드 탭은 숨겨져 있다. 예전 문구("알림 탭",
@@ -456,7 +459,7 @@ export function MyScreen() {
         </ul>
         <button
           onClick={() => setHelpOpen(false)}
-          className="mt-5 w-full py-3 bg-brand-fill text-white rounded-full text-body font-semibold press"
+          className="mt-4 w-full h-12 bg-brand-fill text-white rounded-full text-body font-semibold press"
         >
           확인
         </button>
@@ -472,13 +475,13 @@ export function MyScreen() {
         panelClass="bg-canvas w-72 h-full shadow-sheet overflow-y-auto"
       >
         <div className="pt-[15vh]" />
-        <div className="px-4 pb-3 flex items-center justify-between">
+        <div className="px-4 pb-4 flex items-center justify-between">
           <h2 className="text-title text-ink">설정</h2>
-          {/* 아이콘 20px + 안쪽 4px = 28px, ::before로 사방 8px씩 넓혀 44px. */}
+          {/* 아이콘 20px + 안쪽 8px = 36px, ::before로 사방 8px씩 넓혀 52px. */}
           <button
             onClick={() => setMenuOpen(false)}
             aria-label="닫기"
-            className="press relative p-1 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2"
+            className="press relative p-2 rounded-full active:bg-line before:content-[''] before:absolute before:-inset-2"
           >
             <X className="w-5 h-5 text-muted" aria-hidden="true" />
           </button>
@@ -505,7 +508,7 @@ export function MyScreen() {
           }}
         />
         {settings.commuteSwitch && (
-          <div className="px-4 py-3 bg-canvas/60 space-y-3">
+          <div className="px-4 py-2 bg-canvas/60 space-y-2">
             <CommuteWindowRow
               icon={Sunrise}
               label="출근"
@@ -563,7 +566,7 @@ export function MyScreen() {
           }}
         />
         {settings.voiceGuide && (
-          <p className="px-4 pb-3 text-caption text-muted">
+          <p className="px-4 pb-4 text-caption text-muted">
             하차 알림이 울릴 때 내용을 소리 내어 읽어 줘요. 기기가 무음이면 들리지 않을 수 있어요.
           </p>
         )}
@@ -627,8 +630,8 @@ function ThemeModeRow({ value, onChange }: { value: ThemeMode; onChange: (mode: 
     { mode: "system", label: "기기 설정" },
   ];
   return (
-    <div className="px-4 py-3">
-      <span id="theme-mode-label" className="flex items-center gap-3 text-body text-ink">
+    <div className="px-4 py-2">
+      <span id="theme-mode-label" className="flex items-center gap-4 text-body text-ink">
         <Moon className="w-4.5 h-4.5 shrink-0 text-muted" aria-hidden="true" />
         다크 모드
       </span>
@@ -678,7 +681,7 @@ function CommutePill({
       onClick={onToggle}
       aria-pressed={selected}
       aria-label={`${label} 정류장으로 정하기`}
-      className={`relative h-7 px-2.5 shrink-0 whitespace-nowrap rounded-full border flex items-center gap-1 text-caption font-semibold select-none touch-manipulation press before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
+      className={`relative h-7 px-2 shrink-0 whitespace-nowrap rounded-full border flex items-center gap-2 text-caption font-semibold select-none touch-manipulation press before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
         selected
           ? "bg-brand-soft border-brand text-brand"
           : "bg-surface border-line text-muted active:bg-canvas"
@@ -709,7 +712,7 @@ function CommuteWindowRow({
      같은 폭으로 나란히 둔다. */
   return (
     <div>
-      <span className="flex items-center gap-1.5 mb-1.5 text-body text-ink">
+      <span className="flex items-center gap-2 mb-2 text-body text-ink">
         <Icon className="w-4 h-4 text-muted" aria-hidden="true" />
         {label}
       </span>
@@ -770,7 +773,7 @@ function SettingRow({
        쓰므로(4-2) 로그아웃은 아이콘만 danger다. */
     <button
       onClick={onClick}
-      className="w-full min-h-16 flex items-center gap-3 px-4 py-3 select-none touch-manipulation active:bg-canvas press-row"
+      className="w-full min-h-16 flex items-center gap-4 px-4 py-2 select-none touch-manipulation active:bg-canvas press-row"
     >
       <Icon className={`w-4.5 h-4.5 shrink-0 ${danger ? "text-danger" : "text-muted"}`} />
       <span className="flex-1 text-left text-body text-ink">
@@ -816,7 +819,7 @@ function SettingToggle({
     /* SettingRow와 같은 행(최소 64px, 선은 카드의 divide-y). 잠긴 행은
        아이콘과 이름을 faint(비활성)로 내리고, "준비 중" 같은 상태 문구는
        정보라 muted로 둔다. */
-    <div className="w-full min-h-16 flex items-center gap-3 px-4 py-3">
+    <div className="w-full min-h-16 flex items-center gap-4 px-4 py-2">
       <Icon className={`w-4.5 h-4.5 shrink-0 ${disabled ? "text-faint" : "text-muted"}`} />
       <span
         className={`flex-1 text-left text-body ${

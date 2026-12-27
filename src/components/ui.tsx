@@ -12,12 +12,12 @@ import {
  *
  * 홈 제목은 제목 줄(3.5rem) 안에서 작은 글씨("전주시 ▾", Caption 줄 1.125rem)
  * 아래에 있는 두 줄 묶음(2.625rem)의 아랫줄이라, 제목 줄 가운데에 둔 다른
- * 화면 제목보다 7px 아래에 있었다. 실기기에서 탭을 오가면 검은 제목이 위아래로
+ * 화면 제목보다 약 7px 아래에 있었다. 실기기에서 탭을 오가면 검은 제목이 위아래로
  * 움직여 보였다(5단계 사용자 확인). 제목만 있는 화면은 제목 줄 아래쪽에 붙이고
- * 홈 묶음의 아래 여백((3.5 - 2.625) / 2 = 0.4375rem)만큼 띄운다. 모두 rem이라
+ * 홈 묶음의 아래 여백((3.5 - 2.625) / 2 = 0.4375rem)에 가장 가까운 8px(0.5rem)만큼 띄운다. 모두 rem이라
  * 큰 글씨에서도 같이 맞는다. 길찾기는 홈처럼 부제를 제목 위에 둬서 맞춘다.
  */
-export const TAB_TITLE_CLASS = "self-end mb-[0.4375rem] text-title text-ink";
+export const TAB_TITLE_CLASS = "self-end mb-2 text-title text-ink";
 
 /* 로딩 자리 표시. Astryx Skeleton을 쓴다(반짝임 움직임과 "움직임 줄이기" 설정 대응이 들어 있다).
    크기와 모서리는 예전처럼 호출하는 쪽의 Tailwind 클래스가 정한다(층 밖이라 Astryx 값을 이긴다).
@@ -35,11 +35,11 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
       {/* 글자 크기는 5장 토큰(제목 Body-strong, 안내 Body). 4단계에서 기본
           크기·text-sm을 토큰으로 바꿨다. 버튼은 다른 화면 버튼과 같은 full
           모서리, 높이 44px. */}
-      <p className="text-body-strong text-ink mb-1">정보를 불러오지 못했어요</p>
+      <p className="text-body-strong text-ink mb-0">정보를 불러오지 못했어요</p>
       <p className="text-body text-muted mb-4">잠시 후 다시 시도해 주세요</p>
       <button
         onClick={onRetry}
-        className="press h-11 px-5 bg-ink text-white rounded-full text-body active:bg-ink/90 flex items-center gap-2"
+        className="press h-11 px-4 bg-ink text-white rounded-full text-body active:bg-ink/90 flex items-center gap-2"
       >
         <Loader2 className="w-4 h-4" aria-hidden="true" />
         다시 시도
@@ -62,7 +62,7 @@ export function EmptyState({
       <div className="w-14 h-14 rounded-full bg-canvas flex items-center justify-center mb-4">
         <Icon className="w-7 h-7 text-faint" />
       </div>
-      <p className="text-body-strong text-ink mb-1">{title}</p>
+      <p className="text-body-strong text-ink mb-0">{title}</p>
       {subtitle && <p className="text-body text-muted">{subtitle}</p>}
     </div>
   );
@@ -121,7 +121,7 @@ export function ReliabilityChip({
   const { label, Icon, text, bg, icon = "" } = CHIP_CONTENT[kind];
   return (
     <span
-      className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-micro whitespace-nowrap ${text} ${
+      className={`inline-flex items-center gap-2 h-5 px-2 rounded-full text-micro whitespace-nowrap ${text} ${
         onHero ? "bg-surface" : bg
       }`}
     >
