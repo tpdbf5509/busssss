@@ -211,3 +211,12 @@ describe("정류장 하나씩 나누기", () => {
     expect(isSameGroup(one, other)).toBe(false);
   });
 });
+
+describe("이름이 다른 묶음", () => {
+  it("정류장이 겹치면 같은 곳으로 본다 (인기 목적지 전주역 / 전주역첫마중길)", () => {
+    const st = (id: string, name: string): Station => ({ id, name, arsId: "", lat: null, lng: null });
+    const popular = { name: "전주역", stations: [st("1", "전주역첫마중길"), st("2", "동부대로전주역")] };
+    const favorite = { name: "전주역첫마중길", stations: [st("1", "전주역첫마중길")] };
+    expect(isSameGroup(popular, favorite)).toBe(true);
+  });
+});

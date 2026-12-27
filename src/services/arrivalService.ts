@@ -1,6 +1,6 @@
 import { getSttnAcctoArvlPrearngeInfoList } from "@/api/tago";
 import { fetchBisArrivals } from "@/api/jeonjuBis";
-import { findNearestApproachingBus } from "@/services/busLocationService";
+import { findNearestApproachingBus, type NearestBusResult } from "@/services/busLocationService";
 import { fetchStopsForRoute } from "@/services/routeService";
 import { stripCityPrefix, toTagoNodeId } from "@/services/stationService";
 import { normalizeStopName } from "@/lib/stopPosition";
@@ -45,9 +45,34 @@ const stationItemsInFlight = new Map<string, Promise<Awaited<ReturnType<typeof g
 const bisArrivalsCache = new Map<string, { items: BisArrival[]; expiresAt: number }>();
 const bisArrivalsInFlight = new Map<string, Promise<BisArrival[] | null>>();
 
+/**
+ * 서버에 연결하지 못해 버스가 오는지 알 수 없는 상태.
+ *
+ * 예전에는 연결 실패와 "오는 버스 없음"이 모두 null이라, 화면이 둘을 똑같이
+ * "도착 정보 없음"으로 보여 주고 새로고침이 실패해도 성공했다고 알렸다.
+ * null은 이제 "확인해 보니 오는 버스가 없음"만 뜻한다.
+ */
+export class ArrivalUnavailableError extends Error {
+  constructor() {
+    super("도착 정보를 불러오지 못했습니다.");
+    this.name = "ArrivalUnavailableError";
+  }
+}
+
+/**
+ * 결과가 비었을 때, 확인한 것인지 확인하지 못한 것인지 가른다.
+ * 버스 위치를 정상으로 받았으면(운행 차량 0대 포함) 그것이 근거다. 위치 조회가
+ * 실패했거나, 위치를 볼 수 없는데 도착 목록 두 곳도 모두 실패했으면 모르는 것이다.
+ */
+function isUnverified(gps: NearestBusResult | null, tagoFailed: boolean, bisFailed: boolean): boolean {
+  if (gps?.hasLiveData || gps?.liveDataMiss === "empty") return false;
+  return gps?.liveDataMiss === "error" || (tagoFailed && bisFailed);
+}
+
 type ArrivalTask = {
   run: () => Promise<ArrivalInfo | null>;
   resolve: (value: ArrivalInfo | null) => void;
+  reject: (reason: unknown) => void;
 };
 
 const arrivalQueue: ArrivalTask[] = [];
@@ -82,7 +107,7 @@ function scheduleArrivalQueue() {
 
     task.run()
       .then(task.resolve)
-      .catch(() => task.resolve(null))
+      .catch(task.reject)
       .finally(() => {
         activeArrivalRequests -= 1;
         scheduleArrivalQueue();
@@ -97,8 +122,8 @@ function scheduleArrivalQueue() {
 }
 
 function enqueueArrivalRequest(run: () => Promise<ArrivalInfo | null>) {
-  return new Promise<ArrivalInfo | null>((resolve) => {
-    arrivalQueue.push({ run, resolve });
+  return new Promise<ArrivalInfo | null>((resolve, reject) => {
+    arrivalQueue.push({ run, resolve, reject });
     scheduleArrivalQueue();
   });
 }
@@ -268,6 +293,10 @@ export type FetchArrivalOptions = {
   force?: boolean;
 };
 
+/**
+ * 한 노선의 도착 정보. 오는 버스가 없으면 null이고, 서버에 연결하지 못해 알 수 없으면
+ * ArrivalUnavailableError를 던진다. 실패는 캐시에 남기지 않아 다음 갱신에서 바로 다시 받는다.
+ */
 export async function fetchArrivalInfo(
   nodeId: string,
   routeId: string,
@@ -304,52 +333,48 @@ export async function fetchArrivalInfo(
   console.debug("[CACHE] arrival MISS", key, force ? "(force)" : "");
 
   const request = enqueueArrivalRequest(async (): Promise<ArrivalInfo | null> => {
-    try {
-      // TAGO가 비었거나 실패해도 여기서 끝내면 안 된다.
-      //
-      // TAGO 도착예정 목록에는 정류장에 어느 정도 가까워진 버스만 올라온다.
-      // 그래서 노선상세 화면에는 GPS로 버스가 뻔히 보이는데(예: 75번에서
-      // 버스는 순번 11, 즐겨찾기한 전주대학교는 순번 35) 홈 즐겨찾기 카드만
-      // "정보 없음"으로 뜨는 문제가 있었다. 버스가 오고 있다는 사실은 GPS로
-      // 확정하고, 두 도착 목록은 시간을 붙이는 데만 쓴다.
-      const [tagoItems, bisItems, gps] = await Promise.all([
-        fetchStationArrivalItems(nodeId, force).catch((error) => {
-          console.warn("[BUS STOP] TAGO 도착 정보 실패", { nodeId, error });
-          return [];
-        }),
-        fetchStationBisArrivals(nodeId, force),
-        // route를 아직 못 구했으면(호출부가 조회 중) GPS로 확인할 방법이 없다.
-        route ? findNearestApproachingBus(route, nodeId) : null,
-      ]);
+    // TAGO가 비었거나 실패해도 여기서 끝내면 안 된다.
+    //
+    // TAGO 도착예정 목록에는 정류장에 어느 정도 가까워진 버스만 올라온다.
+    // 그래서 노선상세 화면에는 GPS로 버스가 뻔히 보이는데(예: 75번에서
+    // 버스는 순번 11, 즐겨찾기한 전주대학교는 순번 35) 홈 즐겨찾기 카드만
+    // "정보 없음"으로 뜨는 문제가 있었다. 버스가 오고 있다는 사실은 GPS로
+    // 확정하고, 두 도착 목록은 시간을 붙이는 데만 쓴다.
+    let tagoFailed = false;
+    const [tagoItems, bisItems, gps] = await Promise.all([
+      fetchStationArrivalItems(nodeId, force).catch((error) => {
+        console.warn("[BUS STOP] TAGO 도착 정보 실패", { nodeId, error });
+        tagoFailed = true;
+        return [];
+      }),
+      fetchStationBisArrivals(nodeId, force),
+      // route를 아직 못 구했으면(호출부가 조회 중) GPS로 확인할 방법이 없다.
+      route ? findNearestApproachingBus(route, nodeId) : null,
+    ]);
 
-      const tago = tagoArrivalsForRoute(tagoItems, routeId);
-      const bis = bisItems?.filter((b) => b.routeId === stripCityPrefix(routeId)) ?? null;
+    const tago = tagoArrivalsForRoute(tagoItems, routeId);
+    const bis = bisItems?.filter((b) => b.routeId === stripCityPrefix(routeId)) ?? null;
 
-      // "TAGO는 곧 온다는데 GPS에는 차량이 0대"인 순간은 둘 중 하나가 틀렸다는
-      // 뜻이라 기록해 둔다(arrivalDiagnostics 참고).
-      const soonest = [...tago].sort((a, b) => a.seconds - b.seconds)[0];
-      if (route && soonest && gps && !gps.hasLiveData && gps.liveDataMiss) {
-        recordArrivalDisagreement({
-          at: new Date().toISOString(),
-          routeId: route.id,
-          routeNumber: routeNumber ?? route.number,
-          nodeId,
-          tagoMinutes: arrivalMinutesFromSeconds(soonest.seconds),
-          tagoStops: soonest.stopsAway,
-          miss: gps.liveDataMiss,
-        });
-      }
-
-      return resolveArrival(gps, bis, tago);
-    } catch (error) {
-      console.warn("[BUS STOP] Arrival request failed; keeping previous value", {
+    // "TAGO는 곧 온다는데 GPS에는 차량이 0대"인 순간은 둘 중 하나가 틀렸다는
+    // 뜻이라 기록해 둔다(arrivalDiagnostics 참고).
+    const soonest = [...tago].sort((a, b) => a.seconds - b.seconds)[0];
+    if (route && soonest && gps && !gps.hasLiveData && gps.liveDataMiss) {
+      recordArrivalDisagreement({
+        at: new Date().toISOString(),
+        routeId: route.id,
+        routeNumber: routeNumber ?? route.number,
         nodeId,
-        routeId,
-        routeNumber,
-        error,
+        tagoMinutes: arrivalMinutesFromSeconds(soonest.seconds),
+        tagoStops: soonest.stopsAway,
+        miss: gps.liveDataMiss,
       });
-      return null;
     }
+
+    const info = resolveArrival(gps, bis, tago);
+    if (!info && isUnverified(gps, tagoFailed, bisItems === null)) {
+      throw new ArrivalUnavailableError();
+    }
+    return info;
   });
 
   arrivalInFlight.set(key, request);
@@ -372,8 +397,11 @@ export async function fetchArrivalInfo(
   }
 }
 
-/** 홈 화면 수동 새로고침용: 등록된 모든 도착정보 훅을 한 번에 갱신 */
-type ArrivalRefreshListener = () => Promise<void>;
+/**
+ * 홈 화면 수동 새로고침용: 등록된 모든 도착정보 훅을 한 번에 갱신.
+ * 듣는 쪽은 서버에서 답을 받았으면 true, 연결하지 못했으면 false를 돌려준다.
+ */
+type ArrivalRefreshListener = () => Promise<boolean>;
 const arrivalRefreshListeners = new Set<ArrivalRefreshListener>();
 
 export function subscribeArrivalRefresh(listener: ArrivalRefreshListener): () => void {
@@ -383,9 +411,11 @@ export function subscribeArrivalRefresh(listener: ArrivalRefreshListener): () =>
   };
 }
 
-export async function triggerArrivalRefresh(): Promise<void> {
+/** 갱신에 실패한 도착 정보가 몇 개인지 알려 준다. 예전에는 실패해도 알 수 없었다. */
+export async function triggerArrivalRefresh(): Promise<{ total: number; failed: number }> {
   // 수동 새로고침: 캐시를 비운 뒤 등록된 모든 구독자에게 최신 요청
   clearArrivalCache();
   const tasks = [...arrivalRefreshListeners].map((listener) => listener());
-  await Promise.all(tasks);
+  const results = await Promise.all(tasks);
+  return { total: results.length, failed: results.filter((ok) => !ok).length };
 }

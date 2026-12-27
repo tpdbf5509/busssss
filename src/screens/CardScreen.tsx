@@ -24,7 +24,7 @@ export function CardScreen() {
       // (화면 상단에도 "준비중"이라고 안내하는데, 이전엔 여기서 실제로
       // CHARGE_CARD를 dispatch해 안내 문구와 동작이 어긋났습니다.)
       setCharging(false);
-      showToast("아직 준비 중인 기능이에요. 미리보기 화면입니다");
+      showToast("아직 준비 중인 기능이에요. 미리보기 화면입니다", "info");
     }, 800);
   };
 

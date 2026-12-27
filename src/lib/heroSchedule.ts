@@ -9,7 +9,7 @@ import {
 /**
  * 도착 정보가 없을 때 시간표로 채우는 히어로 문구 (DESIGN.md 7-3, 10장 6단계).
  *
- * 쓰는 때: 정보 없음(error)과 기점 대기(atOrigin)뿐이다. 실시간 값이 있는 상태
+ * 쓰는 때: 오는 버스 없음(empty), 연결 실패(error), 기점 대기(atOrigin)뿐이다. 실시간 값이 있는 상태
  * (보통, 곧 도착, 시간 불확실)는 시간표로 덮지 않는다 — 실시간이 늘 먼저다.
  *
  * 모든 시각은 "노선 기점에서 출발하는 시각"이다. 내 정류장 도착 시각처럼 읽히지
@@ -23,7 +23,7 @@ export interface ScheduleRoute {
 }
 
 export interface HeroScheduleNote {
-  /** 3줄(큰 글씨)을 바꾸는 문구. null이면 원래 문구("도착 정보 없음" 등)를 그대로 둔다. */
+  /** 3줄(큰 글씨)을 바꾸는 문구. null이면 원래 문구("오는 버스가 없어요" 등)를 그대로 둔다. */
   big: string | null;
   /**
    * 4줄 문구. lead는 길면 말줄임으로 잘리고, text는 항상 다 보인다(시각이 잘리면 안 된다).
@@ -46,12 +46,14 @@ export function heroScheduleNote(
   now: Date,
   timetable: TimetableLike | null,
 ): HeroScheduleNote | null {
-  if ((state !== "error" && state !== "atOrigin") || !route) return null;
+  /* 오는 버스가 없을 때와 연결하지 못했을 때 모두 시간표는 맞는 말이라 함께 쓴다. */
+  const noArrival = state === "empty" || state === "error";
+  if ((!noArrival && state !== "atOrigin") || !route) return null;
 
   const status = serviceStatus(now, route.firstBus, route.lastBus);
   const where = origin || "기점";
 
-  if (state === "error") {
+  if (noArrival) {
     if (status.kind === "before") {
       return {
         big: "운행 전",

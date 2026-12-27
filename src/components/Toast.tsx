@@ -6,6 +6,8 @@ import { MOTION_MS } from "@/lib/motion";
 
 /** 화면에 머무는 시간. 지나면 사라지는 움직임을 시작한다. */
 const TOAST_MS = 3000;
+/** 버튼("되돌리기")이 있으면 읽고 누를 시간을 더 준다. */
+const TOAST_ACTION_MS = 6000;
 
 export function ToastContainer() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -37,9 +39,9 @@ function ToastCard({ toast, onGone }: { toast: ToastItem; onGone: () => void }) 
   const present = usePresent(open, MOTION_MS.fast);
 
   useEffect(() => {
-    const id = setTimeout(() => setOpen(false), TOAST_MS);
+    const id = setTimeout(() => setOpen(false), toast.action ? TOAST_ACTION_MS : TOAST_MS);
     return () => clearTimeout(id);
-  }, []);
+  }, [toast.action]);
 
   /* 사라지는 움직임이 끝나면 목록에서 뺀다. */
   const onGoneRef = useRef(onGone);
@@ -73,7 +75,22 @@ function ToastCard({ toast, onGone }: { toast: ToastItem; onGone: () => void }) 
       className="toast flex items-center gap-4 bg-surface rounded-card shadow-float border border-line px-4 py-2"
     >
       <Icon className={`w-5 h-5 ${color} shrink-0`} aria-hidden="true" />
-      <span className="text-body text-ink flex-1">{toast.message}</span>
+      <span className="text-body text-ink flex-1 min-w-0 line-clamp-2 break-keep [overflow-wrap:anywhere]">
+        {toast.message}
+      </span>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.onClick();
+            setOpen(false);
+          }}
+          /* 글자 한 줄(21px)을 위아래 12px씩 넓혀 누르는 영역 45px. */
+          className="press relative shrink-0 text-body font-semibold text-brand before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         onClick={() => setOpen(false)}
         aria-label="닫기"

@@ -254,3 +254,40 @@ describe("reducer — SET_FAVORITE_COMMUTE (6단계)", () => {
     expect(pickHeroFavoriteForSlot(s.favorites, "morning")?.id).toBe("a");
   });
 });
+
+describe("reducer — 지운 즐겨찾기 되돌리기", () => {
+  it("원래 자리와 고정을 되살린다", () => {
+    const b = fav("b", "stop_route", { pinned: true });
+    let s = state([fav("a", "stop_route"), b, fav("c", "stop_route")]);
+    s = reducer(s, { type: "REMOVE_FAVORITE", id: "b" });
+    s = reducer(s, { type: "RESTORE_FAVORITE", favorite: b, index: 1 });
+    expect(s.favorites.map((f) => f.id)).toEqual(["a", "b", "c"]);
+    expect(pinnedIds(s)).toEqual(["b"]);
+  });
+
+  it("그 사이 다른 것을 고정했으면 고정은 하나만 남는다", () => {
+    const b = fav("b", "stop_route", { pinned: true });
+    let s = state([fav("a", "stop_route"), b]);
+    s = reducer(s, { type: "REMOVE_FAVORITE", id: "b" });
+    s = reducer(s, { type: "SET_FAVORITE_PIN", id: "a", pinned: true });
+    s = reducer(s, { type: "RESTORE_FAVORITE", favorite: b, index: 1 });
+    expect(pinnedIds(s)).toEqual(["a"]);
+  });
+
+  it("이미 있으면 두 번 넣지 않는다", () => {
+    const a = fav("a", "stop_route");
+    const s = state([a]);
+    expect(reducer(s, { type: "RESTORE_FAVORITE", favorite: a, index: 0 }).favorites).toHaveLength(1);
+  });
+});
+
+describe("reducer — RENAME_FAVORITE", () => {
+  it("노선 번호(label)는 두고 이름만 붙인다", () => {
+    const s = reducer(state([fav("a", "stop_route", { label: "100", stopName: "시청" })]), {
+      type: "RENAME_FAVORITE",
+      id: "a",
+      nickname: "출근",
+    });
+    expect(s.favorites[0]).toMatchObject({ label: "100", nickname: "출근" });
+  });
+});

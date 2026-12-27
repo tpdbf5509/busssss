@@ -1,7 +1,9 @@
 import { useReducer, useEffect, useRef, type ReactNode } from "react";
 import { showToast } from "@/lib/toastStore";
 import type { Favorite, AlertSetting } from "@/types";
-import { FAVORITES, ALERT_SETTINGS, CARD_INFO } from "@/data/mock";
+import { ALERT_SETTINGS, CARD_INFO } from "@/data/mock";
+import { withoutExamples } from "@/lib/exampleFavorites";
+import { normalizeFavorite } from "@/lib/favoriteDisplay";
 import { fetchAllRoutes } from "@/services/routeService";
 import { resolveDirections } from "@/services/busLocationService";
 import { resolveNodeIdForRoute } from "@/services/arrivalService";
@@ -17,9 +19,9 @@ const ALERTS_STORAGE_KEY = "busssss_alerts_v1";
 const RECENT_ROUTES_STORAGE_KEY = "busssss_recent_routes_v1";
 
 /**
- * 저장값을 읽지 못하면 예시 데이터로 대체하되, "실패했다"는 사실을 함께
+ * 저장값을 읽지 못하면 빈 목록으로 시작하되, "실패했다"는 사실을 함께
  * 돌려준다. 실패 사실을 잃어버리면 (1) 사용자에게 알릴 수 없고 (2) 아래
- * 저장 effect가 마운트 직후 예시 데이터를 원래 저장값 위에 덮어써버린다.
+ * 저장 effect가 마운트 직후 빈 목록을 원래 저장값 위에 덮어써버린다.
  */
 function loadStored<T>(key: string, fallback: T[], label: string): { data: T[]; failed: boolean } {
   try {
@@ -34,7 +36,7 @@ function loadStored<T>(key: string, fallback: T[], label: string): { data: T[]; 
   return { data: fallback, failed: true };
 }
 
-const favoritesLoad = loadStored<Favorite>(FAVORITES_STORAGE_KEY, FAVORITES, "즐겨찾기");
+const favoritesLoad = loadStored<Favorite>(FAVORITES_STORAGE_KEY, [], "즐겨찾기");
 const alertsLoad = loadStored<AlertSetting>(ALERTS_STORAGE_KEY, ALERT_SETTINGS, "알림 설정");
 /* 최근 본 노선은 사용자가 직접 만든 자료가 아니라 다시 쌓이면 그만인
    기록이다. 못 읽으면 빈 목록으로 시작하고 storageError로 잠그지 않는다 —
@@ -43,7 +45,7 @@ const recentRoutesLoad = loadStored<RecentRoute>(RECENT_ROUTES_STORAGE_KEY, [], 
 
 const initialState: AppState = {
   region: { sido: "전북특별자치도", sigungu: "전주시" },
-  favorites: favoritesLoad.data,
+  favorites: withoutExamples(favoritesLoad.data).map(normalizeFavorite),
   recentRoutes: recentRoutesLoad.data.slice(0, RECENT_ROUTES_LIMIT),
   cardBalance: CARD_INFO.balance,
   alerts: alertsLoad.data,
@@ -59,7 +61,7 @@ const initialState: AppState = {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  // 저장값을 못 읽은 슬라이스는 예시 데이터로 덮어쓰지 않는다. 그대로 두면
+  // 저장값을 못 읽은 슬라이스는 빈 목록으로 덮어쓰지 않는다. 그대로 두면
   // 마운트 직후 사용자의 원래 저장값이 날아가서, 배너로 알릴 때쯤엔 되돌릴
   // 게 없다. 사용자가 직접 목록을 바꾸면 reducer가 이 플래그를 내리고, 그때
   // 비로소 저장이 재개된다.

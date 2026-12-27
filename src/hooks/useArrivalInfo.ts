@@ -10,6 +10,9 @@ import type { Route } from "@/types/route";
 
 const UNKNOWN_RELIABILITY: ReliabilityState = { source: "unknown", delayed: false };
 
+/** empty는 확인해 보니 오는 버스가 없음, error는 연결하지 못해 모름. */
+export type ArrivalStatus = "idle" | "loading" | "success" | "empty" | "error";
+
 export function useArrivalInfo(
   nodeId?: string,
   routeId?: string,
@@ -19,7 +22,7 @@ export function useArrivalInfo(
   route?: Route,
 ) {
   const [data, setData] = useState<ArrivalInfo | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ArrivalStatus>("idle");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [reliability, setReliability] = useState<ReliabilityState>(UNKNOWN_RELIABILITY);
   const hasDataRef = useRef(false);
@@ -37,8 +40,8 @@ export function useArrivalInfo(
   );
 
   const load = useCallback(
-    async (opts?: { quiet?: boolean; force?: boolean }) => {
-      if (!nodeId || !routeId) return;
+    async (opts?: { quiet?: boolean; force?: boolean }): Promise<boolean> => {
+      if (!nodeId || !routeId) return true;
 
       // 앱을 내렸다 다시 열면 몇 분 전 시간이 남아 있다. 새 값이 올 때까지 그대로
       // 두면 버스가 코앞인데 15분으로 보이므로, 지우고 불러오는 중으로 둔다.
@@ -79,12 +82,14 @@ export function useArrivalInfo(
           // 택하는 셈이 된다 — 이 앱에서는 그러면 안 된다.
           setData(null);
           hasDataRef.current = false;
-          setStatus("error");
+          setStatus("empty");
         }
+        return true;
       } catch {
         setData(null);
         hasDataRef.current = false;
         setStatus("error");
+        return false;
       } finally {
         if (opts?.force) setIsRefreshing(false);
       }

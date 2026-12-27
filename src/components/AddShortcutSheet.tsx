@@ -1,6 +1,7 @@
 import { Share, PlusSquare, MapPin } from "lucide-react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import type { Favorite } from "@/types";
+import { favoriteTitle } from "@/lib/favoriteDisplay";
 
 /**
  * B4. iOS는 PWA에 네이티브 홈 화면/잠금화면 위젯을 허용하지 않습니다(WidgetKit은
@@ -17,6 +18,8 @@ export function AddShortcutSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  // 붙인 이름이 있으면 그 이름으로 말한다(마이 목록과 같게).
+  const name = favoriteTitle(favorite);
   const shortcutUrl = (() => {
     const url = new URL(window.location.href);
     url.search = "";
@@ -30,7 +33,7 @@ export function AddShortcutSheet({
      곡선은 astryxTheme.ts에서 앱 값으로 맞춘다. 닫힘은 onClose로 알린다. */
   return (
     <BottomSheet
-      label={`${favorite.name} 바로가기 추가`}
+      label={`${name} 바로가기 추가`}
       isOpen={open}
       height="hug"
       className="rounded-t-hero"
@@ -44,7 +47,7 @@ export function AddShortcutSheet({
             <MapPin className="w-5 h-5 text-brand" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-title text-ink truncate">{favorite.name} 바로가기 추가</h2>
+            <h2 className="text-title text-ink truncate">{name} 바로가기 추가</h2>
             <p className="text-caption text-muted mt-0">앱을 열지 않고 도착정보를 바로 확인해요</p>
           </div>
         </div>
@@ -85,7 +88,7 @@ export function AddShortcutSheet({
           onClick={() => window.location.assign(shortcutUrl)}
           className="w-full rounded-full bg-brand-fill py-4 text-body font-semibold text-white press"
         >
-          {favorite.name} 화면으로 이동
+          {name} 화면으로 이동
         </button>
         <button
           type="button"

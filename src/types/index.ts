@@ -7,7 +7,18 @@ export interface Favorite {
   id: string;
   type: "station" | "route" | "stop_route";
   name: string;
+  /**
+   * 만들 때 정해지는 번호. 노선 번호 또는 정류장 번호(없으면 "정류장")다.
+   * 예전에는 사용자가 이름을 바꾸면 여기를 덮어써서 번호가 사라졌다. 이제 붙인
+   * 이름은 nickname에 두고 이 값은 바꾸지 않는다.
+   */
   label: string;
+  /**
+   * 사용자가 마이 화면에서 붙인 이름("집", "회사"). 붙이지 않았으면 키를 두지 않는다.
+   * 이 필드가 생기기 전 저장값은 label에 이름이 들어 있어, 읽을 때 옮긴다
+   * (lib/favoriteDisplay의 normalizeFavorite).
+   */
+  nickname?: string;
   refId: string;
   // stop_route 전용: 특정 노선의 특정 정류장 도착정보 즐겨찾기
   tagoNodeId?: string;   // TAGO 정류소ID

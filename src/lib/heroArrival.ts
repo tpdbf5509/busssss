@@ -53,9 +53,17 @@ export function pickHeroFavoriteForSlot(
  * - stopsOnly: 시간 불확실 (시간은 못 믿고 정거장 수만 있음)
  * - atOrigin: 기점 대기. 시간이 없고, 가장 가까운 버스가 노선 첫 정류장(기점)에
  *   서 있다. 정거장 수로는 곧 올 것처럼 보이지만 출발 전이다.
- * - error: 정보 없음
+ * - empty: 확인해 보니 오는 버스가 없음
+ * - error: 서버에 연결하지 못해 알 수 없음
  */
-export type HeroState = "loading" | "normal" | "arriving" | "stopsOnly" | "atOrigin" | "error";
+export type HeroState =
+  | "loading"
+  | "normal"
+  | "arriving"
+  | "stopsOnly"
+  | "atOrigin"
+  | "empty"
+  | "error";
 
 export interface HeroArrivalView {
   state: HeroState;
@@ -65,7 +73,7 @@ export interface HeroArrivalView {
   chip: ReliabilityChipKind | null;
 }
 
-type FetchStatus = "idle" | "loading" | "success" | "error";
+type FetchStatus = "idle" | "loading" | "success" | "empty" | "error";
 
 /**
  * useArrivalInfo의 결과를 7-3 표의 상태로 바꾼다.
@@ -85,7 +93,7 @@ export function heroArrivalView(
     // 시작하지 않는데(HomeScreen의 routesLoaded), 그 사이에도 카드 자리는
     // 바로 보여야 한다.
     return {
-      state: status === "error" ? "error" : "loading",
+      state: status === "error" || status === "empty" ? status : "loading",
       minutes: null,
       stopsAway: null,
       chip: null,
@@ -95,9 +103,9 @@ export function heroArrivalView(
   const { minutes, stopsAway } = data;
 
   // 시간도 정거장 수도 없으면 보여 줄 값이 하나도 없다. arrivalService는
-  // 이런 값을 만들지 않지만, 만약 오면 "정보 없음"이 정직하다.
+  // 이런 값을 만들지 않지만, 만약 오면 확인된 버스가 없는 것과 같다.
   if (minutes == null && stopsAway == null) {
-    return { state: "error", minutes: null, stopsAway: null, chip: null };
+    return { state: "empty", minutes: null, stopsAway: null, chip: null };
   }
 
   const state: HeroState =
@@ -109,18 +117,15 @@ export function heroArrivalView(
           : "stopsOnly"
         : "normal";
 
-  // 지연 의심이 가장 먼저다. 그다음, 시간을 못 믿는 값(minutes === null)은
-  // 신뢰도 추적 결과와 상관없이 "확인 중"이다. 처음 받은 값부터 시간이
-  // 없으면 추적기는 unknown을 돌려줘 칩이 사라지기 때문이다.
-  // 기점 대기는 "확인 중"을 붙이지 않는다. 확인할 시간이 아직 없는 것이라,
-  // 기다리면 풀리는 상태처럼 읽히면 안 된다.
+  // 지연 의심이 가장 먼저다. 그다음, 시간이 없는 값(minutes === null)에는 칩을
+  // 붙이지 않는다. 예전에는 "확인 중" 칩을 붙였는데, 바로 위 줄이 이미 "시간
+  // 확인 중"이라 한 카드에서 같은 말을 두 번 했다. 기점 대기도 확인할 시간이
+  // 아직 없는 것이라 칩이 없다.
   const chip: ReliabilityChipKind | null = reliability.delayed
     ? "delay"
-    : state === "atOrigin"
+    : minutes == null
       ? null
-      : minutes == null
-        ? "pending"
-        : reliabilityChipKind(reliability);
+      : reliabilityChipKind(reliability);
 
   return { state, minutes, stopsAway, chip };
 }

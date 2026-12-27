@@ -15,18 +15,27 @@ import {
   AlertTriangle,
   HelpCircle,
   Check,
+  ChevronDown,
 } from "lucide-react";
 import { useApp } from "@/store/appContext";
 import { useAsync } from "@/hooks/useAsync";
 import { fetchAllRoutes, fetchStopsForRoute } from "@/services/routeService";
 import { fetchBusLocations } from "@/services/busLocationService";
-import { Toggle, LoadingSkeleton, BackButton } from "@/components/ui";
+import {
+  Toggle,
+  LoadingSkeleton,
+  BackButton,
+  EmptyState,
+  ErrorState,
+  RouteBadge,
+} from "@/components/ui";
 import { AppHeader } from "@/components/AppHeader";
 import { Overlay } from "@/components/Overlay";
 import { LongList } from "@/components/LongList";
 import { showToast } from "@/lib/toastStore";
 import { indexOfStopByOrder, maxStopsBefore } from "@/lib/stopPosition";
-import { getRouteCategory, isMainRoute } from "@/lib/routeCategory";
+import { isMainRoute } from "@/lib/routeCategory";
+import { headsignLabel, originLabel } from "@/lib/routeLabel";
 import { alertVehicleMode, listPickableVehicles, vehicleLabel } from "@/lib/dropoffAlert";
 import type { AlertSetting, AlertRecord } from "@/types";
 import type { Route, BusStop } from "@/types/route";
@@ -36,7 +45,7 @@ import {
   requestNotificationPermission,
   currentNotificationPermission,
   initialNotificationPermission,
-  permissionHelpWhere,
+  permissionHelpSteps,
 } from "@/services/alertMonitorService";
 
 /* 바텀시트: 모서리 28px(hero), sheet 그림자(6장). */
@@ -51,18 +60,26 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
   const [pickAlertId, setPickAlertId] = useState<string | null>(null);
   const pickAlert = pickAlertId ? state.alerts.find((a) => a.id === pickAlertId) ?? null : null;
   const [records, setRecords] = useState<AlertRecord[]>(() => loadAlertRecords());
+  const [helpOpen, setHelpOpen] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
     () => initialNotificationPermission()
   );
 
   // 앱에서는 알림 권한을 비동기로만 알 수 있어 처음 그린 뒤 실제 값으로 바꾼다.
+  // 설정에서 켜고 돌아오면 안내가 바로 사라지게, 화면이 다시 보일 때도 읽는다.
   useEffect(() => {
     let cancelled = false;
-    currentNotificationPermission().then((p) => {
-      if (!cancelled) setNotifPermission(p);
-    });
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      void currentNotificationPermission().then((p) => {
+        if (!cancelled) setNotifPermission(p);
+      });
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", read);
     };
   }, []);
 
@@ -77,14 +94,17 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
     const next = records.map((r) => ({ ...r, read: true }));
     setRecords(next);
     saveAlertRecords(next);
-    showToast("모든 알림을 읽었어요");
+    showToast("모든 알림을 읽었어요", "success");
   };
 
   const handleRequestPermission = async () => {
     const ok = await requestNotificationPermission();
     setNotifPermission(ok ? "granted" : await currentNotificationPermission());
-    if (ok) showToast("알림 권한이 허용되었어요");
-    else showToast(`알림 권한이 거부되었어요. ${permissionHelpWhere()}`);
+    if (ok) showToast("알림 권한이 허용되었어요", "success");
+    else {
+      setHelpOpen(true);
+      showToast("알림 권한이 꺼져 있어요. 켜는 방법을 확인해 주세요", "error");
+    }
   };
 
   return (
@@ -112,32 +132,67 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
           </div>
           {/* 홈 "전체보기"와 같은 Body brand 글자 버튼. 글자 줄(21px)에
               ::before로 위아래 12px씩 더해 누르는 영역 44px. */}
-          <button
-            onClick={markAllRead}
-            className="press relative shrink-0 select-none touch-manipulation text-body text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3"
-          >
-            모두 읽음
-          </button>
+          {/* 읽을 것이 없으면 눌러도 바뀌는 것이 없어서 숨긴다. */}
+          {records.some((r) => !r.read) && (
+            <button
+              onClick={markAllRead}
+              className="press relative shrink-0 select-none touch-manipulation text-body text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3"
+            >
+              모두 읽음
+            </button>
+          )}
       </AppHeader>
         {notifPermission !== "granted" && (
-          <div className="mx-4 mt-2 p-4 bg-surface border border-line rounded-card flex items-center justify-between gap-4">
-            <div className="flex items-start gap-4 min-w-0">
-              {/* 아이콘 타일은 7-8과 같은 36px(brand-soft + brand 18px). */}
-              <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
-                <Bell className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
-              </div>
-              <p className="text-caption text-muted pt-0">
-                실제 하차 알림을 받으려면 브라우저 알림 권한이 필요해요.
-              </p>
+          <div className="mx-4 mt-2 p-4 bg-surface border border-line rounded-card flex items-start gap-4">
+            {/* 아이콘 타일은 7-8과 같은 36px(brand-soft + brand 18px). */}
+            <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
+              <Bell className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
             </div>
-            {/* 흰 카드 위라 canvas 바탕은 거의 보이지 않았다(1.06:1).
-                brand-soft 알약으로 바꾸고, 높이 32px + 위아래 6px로 44px. */}
-            <button
-              onClick={handleRequestPermission}
-              className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
-            >
-              허용하기
-            </button>
+            {notifPermission === "denied" ? (
+              /* 한 번 거부하면 권한 창이 다시 뜨지 않는다. 눌러도 소용없는 "허용하기" 대신
+                 직접 켜는 순서를 보여 준다. */
+              <div className="flex-1 min-w-0 break-keep">
+                <p className="text-body-strong text-ink">알림이 꺼져 있어요</p>
+                <p className="text-caption text-muted">
+                  지금은 앱을 보고 있을 때만 하차 알림이 보여요.
+                </p>
+                <button
+                  onClick={() => setHelpOpen((open) => !open)}
+                  aria-expanded={helpOpen}
+                  className="press relative mt-2 flex items-center gap-2 select-none touch-manipulation text-caption font-semibold text-brand before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3.5"
+                >
+                  설정에서 켜는 방법
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-normal ${helpOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {helpOpen && (
+                  <ol className="mt-4 space-y-2 text-caption text-ink animate-reveal">
+                    {permissionHelpSteps().map((step, i) => (
+                      <li key={step} className="flex gap-2">
+                        <span className="shrink-0 text-muted tabular-nums">{i + 1}</span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0 min-h-9 flex items-center justify-between gap-4">
+                <p className="text-caption text-muted break-keep">
+                  하차 알림을 받으려면 알림 권한이 필요해요.
+                </p>
+                {/* 흰 카드 위라 canvas 바탕은 거의 보이지 않았다(1.06:1).
+                    brand-soft 알약으로 바꾸고, 높이 32px + 위아래 6px로 44px. */}
+                <button
+                  onClick={handleRequestPermission}
+                  className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+                >
+                  허용하기
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -184,7 +239,7 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
                 onPickVehicle={() => setPickAlertId(alert.id)}
                 onRemove={() => {
                   dispatch({ type: "REMOVE_ALERT", id: alert.id });
-                  showToast("알림을 삭제했어요");
+                  showToast(`${alert.targetStation} 하차 알림을 지웠어요`, "success");
                 }}
               />
             ))}
@@ -281,7 +336,8 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
             showToast(
               vehicleNo
                 ? `${vehicleLabel(vehicleNo)} 기준으로 알려 드릴게요`
-                : "모든 버스 기준으로 알려 드릴게요"
+                : "모든 버스 기준으로 알려 드릴게요",
+              "success",
             );
           }}
         />
@@ -299,7 +355,7 @@ export function AlertScreen({ onBack }: { onBack?: () => void }) {
           onAdd={(alert) => {
             dispatch({ type: "ADD_ALERT", alert });
             setShowAdd(false);
-            showToast("하차 알림을 설정했어요");
+            showToast("하차 알림을 켰어요", "success");
           }}
         />
       </Overlay>
@@ -322,37 +378,29 @@ function AlertCard({
   const vehicleMode = alertVehicleMode(alert);
   return (
     <div className="px-4 py-4">
-      <div className="flex items-start justify-between gap-4">
+      {/* 왼쪽 노선 번호, 가운데 "어디에서 내리고 몇 정거장 전에 울리는지", 오른쪽 스위치.
+          예전에는 켜짐이 칩과 스위치로 두 번, 핀이 두 줄에 나오고, "2정거장 전"은 카드 안
+          구분선 아래 따로 있어 한 알림이 두 조각으로 읽혔다. 켜고 끈 상태는 스위치만 말한다. */}
+      <div className="flex items-start gap-4">
+        <RouteBadge
+          number={alert.routeNumber || alert.routeName}
+          isMain={isMainRoute(alert.routeName)}
+        />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0">
-            {/* alert.routeName은 route.name("본선104")을 그대로 담고 있다.
-                그대로 쓰면 분류와 번호가 한 단어로 붙어 읽히고, 같은 노선이
-                버스 화면("104번 본선")과 다르게 보인다. 표시만 맞춘다 —
-                저장된 값은 건드리지 않는다. */}
-            <span className="flex items-baseline gap-2">
-              <span className="text-body-strong text-ink">
-                {alert.routeNumber ? `${alert.routeNumber}번` : alert.routeName}
-              </span>
-              <span className="text-caption text-muted">
-                {getRouteCategory(alert.routeName)}
-              </span>
-            </span>
-            {/* 상태 칩은 신뢰도 칩과 같은 모양(높이 20px, Micro). 켜짐은
-                brand-soft + brand, 꺼짐은 canvas + pending(확인 중 칩과 같은
-                회색). 예전 꺼짐 글자는 faint라 정보 글자로는 대비가 모자랐다. */}
-            <span
-              className={`inline-flex items-center h-5 px-2 rounded-full text-micro ${
-                alert.active ? "bg-brand-soft text-brand" : "bg-canvas text-pending"
-              }`}
-            >
-              {alert.active ? "활성" : "꺼짐"}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-caption text-muted min-w-0">
-            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span className="font-medium truncate">{alert.targetStation}</span>
-            <span className="shrink-0">하차</span>
-          </div>
+          <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+            {alert.targetStation}
+          </p>
+          <p className="flex items-center gap-2 text-caption text-ink">
+            <span className="tabular-nums">{alert.stopsBefore}정거장 전 알림</span>
+            {/* 소리·진동 아이콘은 "켜져 있음"을 알리는 정보라 faint가 아니라
+                muted다(4-1: faint는 비활성 표시에만). */}
+            {alert.sound && (
+              <Volume2 className="w-3.5 h-3.5 text-muted" role="img" aria-label="소리 켜짐" />
+            )}
+            {alert.vibrate && (
+              <Vibrate className="w-3.5 h-3.5 text-muted" role="img" aria-label="진동 켜짐" />
+            )}
+          </p>
           {/* 무엇을 기준으로 울리는지 작게 한 줄로 보인다(Caption muted).
               고정한 차량이면 "5668번 차량 기준 · 바꾸기"다. "바꾸기"는 잘못
               고른 차량을 바로잡는 길이다 — 잘못 고르면 내가 탄 버스로는 울리지
@@ -363,64 +411,47 @@ function AlertCard({
               기다리는 동안은 이 줄 대신 아래 안내가 보인다. 글자 줄(18px)에
               ::before로 위아래 14px씩 더해 누르는 영역 46px. */}
           {vehicleMode !== "awaiting" && (
-            <div className="flex items-center gap-2 mt-0 text-caption text-muted min-w-0">
-              <BusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span className="tabular-nums truncate">
+            <div className="flex flex-wrap items-center gap-x-4 mt-2 text-caption text-muted">
+              <span className="tabular-nums whitespace-nowrap">
                 {vehicleMode === "bound" ? `${vehicleLabel(alert.vehicleNo!)} 기준` : "모든 버스 기준"}
               </span>
               <button
                 onClick={onPickVehicle}
                 aria-label={vehicleMode === "bound" ? "탄 버스 바꾸기" : "탄 버스 고르기"}
-                className="press relative shrink-0 ml-2 select-none touch-manipulation text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3.5"
+                className="press relative shrink-0 whitespace-nowrap select-none touch-manipulation text-brand active:underline before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3.5"
               >
                 {vehicleMode === "bound" ? "바꾸기" : "버스 고르기"}
               </button>
             </div>
           )}
+          {/* 고정이 풀려 다음 탑승 때 다시 골라야 하는 상태(lib/dropoffAlert.ts).
+              이때는 모든 버스 기준으로 돌아가지 않고 울리지 않으므로, 그 사실과
+              고르는 버튼을 카드 안에 둔다. 버튼은 섹션 "추가"와 같은 brand-soft
+              알약(높이 32px + 위아래 6px로 44px). */}
+          {vehicleMode === "awaiting" && (
+            <div className="mt-2 break-keep">
+              <p className="text-caption text-ink">탈 버스를 다시 골라 주세요</p>
+              <p className="text-caption text-muted">고르기 전에는 울리지 않아요</p>
+              <button
+                onClick={onPickVehicle}
+                className="press relative mt-2 select-none touch-manipulation h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
+              >
+                버스 고르기
+              </button>
+            </div>
+          )}
         </div>
-        <Toggle
-          checked={alert.active}
-          onChange={onToggle}
-          label={`${alert.routeNumber}번 ${alert.targetStation} 하차 알림`}
-        />
-      </div>
-
-      {/* 고정이 풀려 다음 탑승 때 다시 골라야 하는 상태(lib/dropoffAlert.ts).
-          이때는 모든 버스 기준으로 돌아가지 않고 울리지 않으므로, 그 사실과
-          고르는 버튼을 카드 안에 둔다. 버튼은 섹션 "추가"와 같은 brand-soft
-          알약(높이 32px + 위아래 6px로 44px). */}
-      {vehicleMode === "awaiting" && (
-        <div className="flex items-center justify-between gap-4 mt-4">
-          {/* 한 줄씩 짧게 둔다. 길게 쓰면 버튼 옆에서 "전/에는"처럼 낱말이
-              갈라져, 줄바꿈도 낱말 단위(break-keep)로 한다. */}
-          <div className="min-w-0 break-keep">
-            <p className="text-caption text-ink">탈 버스를 다시 골라 주세요</p>
-            <p className="text-caption text-muted">고르기 전에는 울리지 않아요</p>
-          </div>
-          <button
-            onClick={onPickVehicle}
-            className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-soft text-brand text-caption font-semibold active:bg-line before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
-          >
-            버스 고르기
-          </button>
-        </div>
-      )}
-
-      <div className="flex items-center gap-4 mt-4 pt-4 border-t border-line">
-        <span className="flex items-center gap-2 text-caption text-muted">
-          <MapPin className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
-          <span className="tabular-nums">{alert.stopsBefore}정거장 전</span>
-        </span>
-        {/* 소리·진동 아이콘은 "켜져 있음"을 알리는 정보라 faint가 아니라
-            muted다(4-1: faint는 비활성 표시에만). */}
-        <div className="flex items-center gap-2 ml-auto">
-          {alert.sound && <Volume2 className="w-3.5 h-3.5 text-muted" aria-label="소리 알림" />}
-          {alert.vibrate && <Vibrate className="w-3.5 h-3.5 text-muted" aria-label="진동 알림" />}
-          {/* 아이콘 16px + 안쪽 8px = 32px, ::before로 사방 8px 더해 48px. */}
+        <div className="shrink-0 flex flex-col items-end gap-4">
+          <Toggle
+            checked={alert.active}
+            onChange={onToggle}
+            label={`${alert.routeNumber}번 ${alert.targetStation} 하차 알림`}
+          />
+          {/* 아이콘 16px + 안쪽 8px = 32px, ::before로 사방 6px 더해 44px. */}
           <button
             onClick={onRemove}
-            aria-label="알림 삭제"
-            className="press relative p-2 -m-1.5 ml-0 rounded-full select-none touch-manipulation text-faint active:text-danger before:content-[''] before:absolute before:-inset-2"
+            aria-label={`${alert.routeNumber}번 ${alert.targetStation} 하차 알림 삭제`}
+            className="press relative p-2 -mr-2 rounded-full select-none touch-manipulation text-muted active:text-danger before:content-[''] before:absolute before:-inset-1.5"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -451,8 +482,8 @@ function AddAlertModal({
   const [sound, setSound] = useState(true);
   const [vibrate, setVibrate] = useState(true);
 
-  const { data: routes, status: routesStatus } = useAsync(() => fetchAllRoutes(), []);
-  const { data: stops, status: stopsStatus } = useAsync(
+  const { data: routes, status: routesStatus, retry: retryRoutes } = useAsync(() => fetchAllRoutes(), []);
+  const { data: stops, status: stopsStatus, retry: retryStops } = useAsync(
     () => (selectedRoute ? fetchStopsForRoute(selectedRoute) : Promise.resolve([])),
     [selectedRoute?.id]
   );
@@ -578,12 +609,14 @@ function AddAlertModal({
                 ))}
               </div>
             )}
+            {/* 예전에는 실패하면 안내 없이 검색칸만 남았다. */}
+            {routesStatus === "error" && (
+              <ErrorState title="노선을 불러오지 못했어요" onRetry={retryRoutes} />
+            )}
             {routesStatus === "success" && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line max-h-[50vh] overflow-y-auto">
                 <LongList items={filteredRoutes}>
-                  {(route) => {
-                  const isMain = isMainRoute(route.name);
-                  return (
+                  {(route) => (
                   <button
                     key={`${route.id}-${route.number}`}
                     onClick={() => {
@@ -592,29 +625,17 @@ function AddAlertModal({
                     }}
                     className="w-full min-h-16 flex items-center gap-4 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    {/* 버스 검색 결과와 같은 7-5 배지(48×36, 번호만). 본선/분선은
-                        화면 읽기용 글자로 남긴다. 예전 40px 배지의 12px 번호는
-                        px라 큰 글씨를 따라가지 않았다. */}
-                    <div
-                      className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
-                        isMain ? "bg-route-main" : "bg-route-branch"
-                      }`}
-                    >
-                      <span className="text-body-strong font-bold tabular-nums whitespace-nowrap">{route.number}</span>
-                      <span className="sr-only">{isMain ? "본선" : "분선"}</span>
-                    </div>
+                    <RouteBadge number={route.number} isMain={isMainRoute(route.name)} />
+                    {/* 버스 검색과 같은 글. "기점 → 종점" 한 줄은 종점이 잘렸다. */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-body text-ink">
-                        {route.name || `${route.number}번`}
+                      <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                        {headsignLabel(route)}
                       </p>
-                      <p className="text-caption text-muted truncate">
-                        {route.start} → {route.end}
-                      </p>
+                      <p className="text-caption text-muted truncate">{originLabel(route)}</p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-faint" aria-hidden="true" />
                   </button>
-                  );
-                  }}
+                  )}
                 </LongList>
                 {filteredRoutes.length === 0 && (
                   <p className="text-body text-muted text-center py-8">검색 결과가 없어요</p>
@@ -639,7 +660,17 @@ function AddAlertModal({
                 ))}
               </div>
             )}
-            {stopsStatus === "success" && stops && (
+            {stopsStatus === "error" && (
+              <ErrorState title="정류장을 불러오지 못했어요" onRetry={retryStops} />
+            )}
+            {stopsStatus === "success" && stops?.length === 0 && (
+              <EmptyState
+                icon={MapPin}
+                title="이 노선의 정류장 정보가 없어요"
+                subtitle="다른 노선을 골라 주세요"
+              />
+            )}
+            {stopsStatus === "success" && stops && stops.length > 0 && (
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line max-h-[55vh] overflow-y-auto">
                 {stops.map((stop) => (
                   <button
@@ -788,7 +819,7 @@ function AddAlertModal({
                 disabled={stopsBeforeDisabled}
                 className="select-none touch-manipulation flex-1 h-12 bg-brand-fill text-white rounded-full text-body font-semibold press disabled:opacity-40"
               >
-                설정 완료
+                하차 알림 켜기
               </button>
             </div>
           </div>

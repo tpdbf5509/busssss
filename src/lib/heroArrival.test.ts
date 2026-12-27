@@ -116,7 +116,11 @@ describe("heroArrivalView — 7-3 상태 표", () => {
     expect(heroArrivalView(null, "idle", UNKNOWN).state).toBe("loading");
   });
 
-  it("정보 없음: 데이터 없이 error", () => {
+  it("오는 버스 없음(empty)과 연결 실패(error)를 가른다", () => {
+    expect(heroArrivalView(null, "empty", UNKNOWN).state).toBe("empty");
+  });
+
+  it("연결 실패: 데이터 없이 error", () => {
     const v = heroArrivalView(null, "error", UNKNOWN);
     expect(v.state).toBe("error");
     expect(v.chip).toBeNull();
@@ -136,13 +140,13 @@ describe("heroArrivalView — 7-3 상태 표", () => {
     expect(heroArrivalView({ minutes: 2, stopsAway: 0 }, "success", LIVE).state).toBe("arriving");
   });
 
-  it("시간 불확실: minutes === null, stopsAway 있음 → 확인 중 칩", () => {
+  it("시간 불확실: minutes === null, stopsAway 있음 → 칩 없음(아랫줄이 같은 말을 이미 한다)", () => {
     const v = heroArrivalView({ minutes: null, stopsAway: 2 }, "success", UNKNOWN);
-    expect(v).toMatchObject({ state: "stopsOnly", stopsAway: 2, chip: "pending" });
+    expect(v).toMatchObject({ state: "stopsOnly", stopsAway: 2, chip: null });
   });
 
-  it("시간 불확실은 신뢰도가 estimated여도 확인 중", () => {
-    expect(heroArrivalView({ minutes: null, stopsAway: 4 }, "success", ESTIMATED).chip).toBe("pending");
+  it("시간 불확실은 신뢰도가 estimated여도 칩이 없다", () => {
+    expect(heroArrivalView({ minutes: null, stopsAway: 4 }, "success", ESTIMATED).chip).toBeNull();
   });
 
   it("지연 의심: 보통과 같고 칩만 지연 의심", () => {
@@ -160,8 +164,8 @@ describe("heroArrivalView — 7-3 상태 표", () => {
     expect(v).toMatchObject({ state: "normal", minutes: 5, stopsAway: null, chip: "live" });
   });
 
-  it("시간도 정거장 수도 없는 값은 정보 없음으로 본다", () => {
-    expect(heroArrivalView({ minutes: null, stopsAway: null }, "success", UNKNOWN).state).toBe("error");
+  it("시간도 정거장 수도 없는 값은 오는 버스 없음으로 본다", () => {
+    expect(heroArrivalView({ minutes: null, stopsAway: null }, "success", UNKNOWN).state).toBe("empty");
   });
 
   it("기점 대기: 시간이 없고 버스가 기점에 있으면 출발 전", () => {

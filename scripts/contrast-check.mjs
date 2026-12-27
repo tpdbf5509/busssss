@@ -33,7 +33,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 function palette(vars) {
   const c = (name) => toHex(vars[`c-${name}`].split(/\s+/).map(Number));
   const C = {};
-  for (const k of ['canvas', 'surface', 'line', 'ink', 'muted', 'faint', 'brand', 'brand-soft', 'brand-fill', 'brand-fill-deep', 'live', 'live-icon', 'live-bright', 'live-soft', 'delay', 'delay-soft', 'pending', 'route-main', 'route-branch', 'danger', 'star']) C[k] = c(k);
+  for (const k of ['canvas', 'surface', 'line', 'ink', 'muted', 'faint', 'brand', 'brand-soft', 'brand-fill', 'brand-fill-deep', 'live', 'live-icon', 'live-bright', 'live-soft', 'delay', 'delay-soft', 'pending', 'route-main', 'route-branch', 'route-main-soft', 'route-branch-soft', 'danger', 'star']) C[k] = c(k);
   C['hero-from'] = toHex(vars['hero-from'].split(/\s+/).map(Number));
   C['hero-to'] = toHex(vars['hero-to'].split(/\s+/).map(Number));
   C.gloss = Number(vars['hero-gloss']);
@@ -74,8 +74,9 @@ function rowsFor(C) {
     [w90gloss, heroGloss, '히어로 보조 글자 white/90 (광택 자리)', 'text'],
     ['white', chipOnHero, '히어로 노선 칩 black/20 (시작색)', 'text'],
     ['white', chipOnGloss, '히어로 노선 칩 black/20 (광택 자리)', 'text'],
-    ['white', 'route-main', '본선 배지 흰 번호(15px 굵게)', 'text'],
-    ['white', 'route-branch', '분선 배지 흰 번호(15px 굵게)', 'text'],
+    ['ink', 'route-main-soft', '노선 배지 본선 번호', 'text'],
+    ['ink', 'route-branch-soft', '노선 배지 분선 번호·"분선" 글자', 'text'],
+    ['surface', 'ink', '불러오기 실패 "다시 시도" 버튼', 'text'],
     ['live', 'live-soft', '실시간 칩 글자', 'text'],
     ['live', 'surface', '실시간 칩 글자(히어로 위 칩), 알림 권한 "허용됨"', 'text'],
     ['live-icon', 'live-soft', '실시간 칩 아이콘(옆 글자와 함께)', 'ui'],

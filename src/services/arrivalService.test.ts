@@ -18,7 +18,7 @@ vi.mock("@/services/busLocationService", () => ({
   findNearestApproachingBus: (...args: unknown[]) => findNearestApproachingBus(...args),
 }));
 
-const { fetchArrivalInfo, clearArrivalCache } = await import("@/services/arrivalService");
+const { fetchArrivalInfo, clearArrivalCache, ArrivalUnavailableError } = await import("@/services/arrivalService");
 
 /** 제보된 상황: 75번 전북대종점 → 평화동종점 */
 const route75 = {
@@ -254,5 +254,38 @@ describe("fetchArrivalInfo — 기점에 서 있는 버스", () => {
     const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
 
     expect(info).toEqual({ minutes: 5, stopsAway: 3, atOrigin: true });
+  });
+});
+
+describe("연결 실패와 오는 버스 없음", () => {
+  it("아무 데서도 답을 못 받으면 '없음'이라고 하지 않고 실패로 알린다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockRejectedValue(new Error("offline"));
+    findNearestApproachingBus.mockResolvedValue({ hasLiveData: false, bus: null, liveDataMiss: "error" });
+
+    await expect(
+      fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75),
+    ).rejects.toBeInstanceOf(ArrivalUnavailableError);
+  });
+
+  it("운행 차량이 0대라고 확인했으면 도착 목록이 실패해도 '없음'이다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockRejectedValue(new Error("offline"));
+    findNearestApproachingBus.mockResolvedValue({ hasLiveData: false, bus: null, liveDataMiss: "empty" });
+    expect(await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75)).toBeNull();
+  });
+
+  it("실패는 저장하지 않아 다시 부르면 바로 새로 받는다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockRejectedValueOnce(new Error("offline"));
+    findNearestApproachingBus.mockResolvedValueOnce({ hasLiveData: false, bus: null, liveDataMiss: "error" });
+    await expect(fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75)).rejects.toThrow();
+
+    getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([]);
+    findNearestApproachingBus.mockResolvedValue({
+      hasLiveData: true,
+      bus: { stopsAway: 5, vehicleNo: "1312" },
+    });
+    expect(await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75)).toEqual({
+      minutes: null,
+      stopsAway: 5,
+    });
   });
 });

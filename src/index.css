@@ -46,6 +46,8 @@
     --c-pending: 100 116 139; /* #64748B */
     --c-route-main: 37 99 235; /* #2563EB */
     --c-route-branch: 5 150 105; /* #059669 */
+    --c-route-main-soft: 232 240 254; /* #E8F0FE 노선 배지 바탕(본선) */
+    --c-route-branch-soft: 224 247 236; /* #E0F7EC 노선 배지 바탕(분선) */
     --c-danger: 239 68 68; /* #EF4444 */
     --c-star: 251 191 36; /* #FBBF24 */
     --c-body: 255 255 255; /* #FFFFFF 화면 맨 뒤(body) */
@@ -277,6 +279,8 @@ html.dark {
   --c-delay: 251 191 36; /* #FBBF24 */
   --c-delay-soft: 43 32 8; /* #2B2008 */
   --c-pending: 168 168 168; /* #A8A8A8 */
+  --c-route-main-soft: 36 44 58; /* #242C3A */
+  --c-route-branch-soft: 15 43 34; /* #0F2B22 */
   --c-body: 18 18 18; /* #121212 */
   /* 그림자는 어두운 바탕에서 보이지 않아 먹색이 아니라 검정으로 둔다. 파란 빛무리를 두르지 않는다. */
   --shadow-hero: 0 0 0;
@@ -315,6 +319,7 @@ html.color-blind .text-emerald-600 {
    값은 예전 !important 규칙과 같다. */
 html.color-blind {
   --c-route-branch: 180 83 9; /* #b45309 */
+  --c-route-branch-soft: 254 243 199; /* #fef3c7 */
   --c-live: 29 78 216; /* #1d4ed8 */
   --c-live-icon: 29 78 216;
   --c-live-bright: 29 78 216;
@@ -333,6 +338,7 @@ html.dark.color-blind {
   --c-live-soft: 23 42 74; /* #172a4a */
   --c-delay: 251 191 36; /* #fbbf24 */
   --c-delay-soft: 58 42 8; /* #3a2a08 */
+  --c-route-branch-soft: 58 42 8; /* #3a2a08 */
 }
 
 /* 기기 접근성 설정에서 "동작 줄이기"를 켠 사용자에게는 모든 전환을

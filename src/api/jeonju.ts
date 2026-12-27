@@ -275,6 +275,30 @@ export async function getRoutePassesForNodes(
 }
 
 /**
+ * 노선의 어떤 순번 바로 뒤에 오는 정류장들. 여러 노선을 `or` 한 번으로 묶습니다.
+ * 순번에 구멍이 있는 노선이 있어(대부분 1칸, 많아야 3칸) 뒤로 4칸까지 받습니다.
+ */
+export async function getFollowingStops(
+  after: { routeId: string; order: number }[],
+): Promise<{ routeId: string; order: number; name: string }[]> {
+  if (after.length === 0) return [];
+  const conditions = after
+    .map((a) => `and(route_id.eq.${a.routeId},sequence_no.gt.${a.order},sequence_no.lte.${a.order + 4})`)
+    .join(",");
+  const rows = await supabaseFetch<{
+    route_id: string;
+    sequence_no: number;
+    node_name: string | null;
+  }>(
+    "bus_route_stops_cache",
+    `select=route_id,sequence_no,node_name&or=(${encodeURIComponent(conditions)})`
+  );
+  return rows.flatMap((r) =>
+    r.node_name ? [{ routeId: r.route_id, order: Number(r.sequence_no), name: r.node_name }] : [],
+  );
+}
+
+/**
  * 위도·경도 사각형 안의 정류장을 조회합니다("현재 위치에서 출발"용).
  * 좌표는 bus_station_coords(sync-station-coords가 TAGO에서 받아 저장)에만 있고,
  * 표가 없거나 아직 비어 있으면 빈 목록이 돌아옵니다. 사각형 안에서 정확한
