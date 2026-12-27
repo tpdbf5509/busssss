@@ -44,8 +44,29 @@ export async function fetchBisTimeInfo(routeId: string): Promise<BisTimeInfo | n
     return null;
   }
 }
-/** 도착 정보를 기다리는 한도. 이 조회가 늦어도 나머지 정보는 보여 줘야 한다. */
-const ARRIVALS_TIMEOUT_MS = 4_000;
+/** 실시간 정보를 기다리는 한도. 이 조회가 늦어도 나머지 정보는 보여 줘야 한다. */
+const LIVE_TIMEOUT_MS = 4_000;
+
+/** 실시간 정보를 받는다. 실패하면(연결, 시간 초과, 오류 응답) null이다. */
+async function fetchLive(query: string): Promise<unknown> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), LIVE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/bis-proxy?${query}`, {
+      headers: { Authorization: `Bearer ${anonKey}` },
+      signal: controller.signal,
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /**
  * 정류장 도착 예정 목록(차량번호 포함). TAGO와 달리 30초 안쪽으로 바뀐다.
@@ -55,27 +76,33 @@ const ARRIVALS_TIMEOUT_MS = 4_000;
  * 호출부가 이 둘을 다르게 다룬다(arrivalMatch.resolveArrival).
  */
 export async function fetchBisArrivals(nodeId: string): Promise<BisArrival[] | null> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!nodeId || !supabaseUrl || !anonKey) return null;
+  if (!nodeId) return null;
+  const json = (await fetchLive(`nodeId=${encodeURIComponent(nodeId)}`)) as {
+    arrivals?: BisArrival[];
+  } | null;
+  if (!Array.isArray(json?.arrivals)) return null;
+  return json.arrivals.filter(
+    (a) => a.routeId && Number.isFinite(a.minutes) && a.minutes >= 0 && Number.isFinite(a.stopsAway),
+  );
+}
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), ARRIVALS_TIMEOUT_MS);
-  try {
-    const res = await fetch(
-      `${supabaseUrl}/functions/v1/bis-proxy?nodeId=${encodeURIComponent(nodeId)}`,
-      { headers: { Authorization: `Bearer ${anonKey}` }, signal: controller.signal },
-    );
-    if (!res.ok) return null;
+export interface BisBusPosition {
+  vehicleNo: string;
+  /** 지금 있는 정류장의 순번. bus_route_stops_cache.sequence_no와 같은 체계다. */
+  nodeOrder: number;
+  lat: number | null;
+  lng: number | null;
+}
 
-    const json = (await res.json()) as { arrivals?: BisArrival[] };
-    if (!Array.isArray(json.arrivals)) return null;
-    return json.arrivals.filter(
-      (a) => a.routeId && Number.isFinite(a.minutes) && a.minutes >= 0 && Number.isFinite(a.stopsAway),
-    );
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+/**
+ * 노선의 현재 버스 위치. 운행 중인 버스가 없으면 빈 목록이고, 실패하면
+ * null이다. 호출부는 null일 때만 예비 조회로 넘어간다.
+ */
+export async function fetchBisBusPositions(routeId: string): Promise<BisBusPosition[] | null> {
+  if (!routeId) return null;
+  const json = (await fetchLive(`positionRouteId=${encodeURIComponent(routeId)}`)) as {
+    buses?: BisBusPosition[];
+  } | null;
+  if (!Array.isArray(json?.buses)) return null;
+  return json.buses.filter((b) => b.vehicleNo && Number.isFinite(b.nodeOrder) && b.nodeOrder > 0);
 }

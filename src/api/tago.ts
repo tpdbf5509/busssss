@@ -37,7 +37,8 @@ async function callTagoApi(path: string, params: Record<string, string>): Promis
   const text = await res.text().catch(() => "");
 
   if (!res.ok) {
-    throw new Error(text || `TAGO 프록시 요청 실패 (HTTP ${res.status})`);
+    console.warn("[BUS STOP] TAGO proxy failed", res.status, text);
+    throw new Error(`TAGO 프록시 요청 실패 (HTTP ${res.status})`);
   }
 
   const json = parser.parse(text) as TagoEnvelope;

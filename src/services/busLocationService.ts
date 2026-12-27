@@ -1,4 +1,5 @@
 import { getBusLocationsByRoute } from "@/api/jeonju";
+import { fetchBisBusPositions, type BisBusPosition } from "@/api/jeonjuBis";
 import { getRouteNoList } from "@/api/tago";
 import type { Route, BusLocation, RouteDirection } from "@/types/route";
 import { resolveJeonjuBrtStdid, fetchStopsForRoute } from "@/services/routeService";
@@ -129,7 +130,37 @@ export async function resolveDirections(route: Route): Promise<RouteDirection[]>
   return result;
 }
 
-/** 전주시 실시간 운행정보 GW에서 노선별 현재 버스 위치를 조회합니다. */
+/**
+ * 교통정보센터 위치에는 정류장 순번만 있어 ID와 이름을 정류장 목록에서 붙인다.
+ * 순번이 똑같은 정류장이 있을 때만 붙인다. 없는데 앞 정류장을 붙이면 ID로
+ * 확인한 위치처럼 읽혀, 막 출발한 버스가 "출발 전"으로 보일 수 있다
+ * (findNearestApproachingBus의 originConfirmed 참고).
+ */
+async function fromBisPositions(positions: BisBusPosition[], route: Route): Promise<BusLocation[]> {
+  if (positions.length === 0) return [];
+  const stops = await fetchStopsForRoute(route).catch(() => []);
+  return positions.map((bus) => {
+    const stop = stops.find((s) => s.order === bus.nodeOrder);
+    return {
+      vehicleNo: bus.vehicleNo,
+      lat: bus.lat,
+      lng: bus.lng,
+      nodeName: stop?.name ?? "",
+      nodeId: stop?.id ?? "",
+      nodeOrder: bus.nodeOrder,
+      routeId: route.id,
+      direction: `${route.start} → ${route.end}`,
+    };
+  });
+}
+
+/**
+ * 노선별 현재 버스 위치를 조회합니다.
+ *
+ * 교통정보센터(ITS)를 먼저 쓰고, 실패할 때만 공공데이터포털 API를 부른다.
+ * 공공데이터포털은 하루 약 1,000번이 한도라 혼자 써도 저녁이면 바닥나 모든
+ * 노선이 끊겼다(2026-12-27 제보). ITS는 한도가 없고 위치도 같거나 더 빠르다.
+ */
 export async function fetchBusLocations(route: Route): Promise<BusLocation[]> {
   if (!route.id) {
     throw new Error("전주시 노선 ID(brtStdid)를 찾을 수 없습니다.");
@@ -158,6 +189,13 @@ export async function fetchBusLocations(route: Route): Promise<BusLocation[]> {
   });
 
   const request = (async (): Promise<BusLocation[]> => {
+    const positions = await fetchBisBusPositions(brtStdid);
+    if (positions) {
+      const locations = await fromBisPositions(positions, route);
+      locationCache.set(cacheKey, { locations, expiresAt: Date.now() + LOCATION_CACHE_TTL_MS });
+      return locations;
+    }
+
     const items = await getBusLocationsByRoute(brtStdid);
 
     if (items.length > 0) {

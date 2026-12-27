@@ -49,7 +49,7 @@ export function parseTagoArrival(item: Record<string, string>): TagoArrival | nu
 }
 
 /** "전주75자1309"와 "1309 "처럼 표기가 달라도 같은 차량으로 본다. */
-function vehicleKey(vehicleNo: string): string {
+export function vehicleKey(vehicleNo: string): string {
   return vehicleNo.replace(/\D/g, "").slice(-4);
 }
 

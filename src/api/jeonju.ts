@@ -86,7 +86,11 @@ export async function getBusLocationsByRoute(brtStdid: string): Promise<RawRoute
       : undefined,
   });
   const text = await res.text().catch(() => "");
-  if (!res.ok) throw new Error(text || `전주시 실시간 위치 요청 실패 (HTTP ${res.status})`);
+  if (!res.ok) {
+    // 응답 원문(JSON)을 오류 문구로 쓰지 않는다. 화면에 그대로 나온 적이 있다.
+    console.warn("[BUS STOP] Jeonju realtime failed", res.status, text);
+    throw new Error(`전주시 실시간 위치 요청 실패 (HTTP ${res.status})`);
+  }
 
   const parsed = parseXml<unknown>(text);
   const records = collectObjects(parsed);

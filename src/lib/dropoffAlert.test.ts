@@ -5,6 +5,7 @@ import {
   alertVehicleMode,
   evaluateDropoffAlert,
   isBindingExpired,
+  isSameVehicle,
   isVehicleLost,
   listPickableVehicles,
   vehicleLabel,
@@ -309,5 +310,13 @@ describe("vehicleLabel", () => {
   });
   it("글자가 섞이면 그대로", () => {
     expect(vehicleLabel("전주1309")).toBe("전주1309 차량");
+  });
+});
+
+describe("위치를 주는 곳마다 다른 차량번호 표기", () => {
+  it("숫자 네 자리가 같으면 같은 차량이다", () => {
+    expect(isSameVehicle("5668", "전주5668")).toBe(true);
+    expect(isSameVehicle("전주75자5668", "5668 ")).toBe(true);
+    expect(isSameVehicle("5668", "5670")).toBe(false);
   });
 });

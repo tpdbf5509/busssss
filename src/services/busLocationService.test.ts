@@ -2,10 +2,15 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Route, BusStop } from "@/types/route";
 
 const getBusLocationsByRoute = vi.fn();
+const fetchBisBusPositions = vi.fn();
 const fetchStopsForRoute = vi.fn();
 
 vi.mock("@/api/jeonju", () => ({
   getBusLocationsByRoute: (...args: unknown[]) => getBusLocationsByRoute(...args),
+}));
+
+vi.mock("@/api/jeonjuBis", () => ({
+  fetchBisBusPositions: (...args: unknown[]) => fetchBisBusPositions(...args),
 }));
 
 vi.mock("@/api/tago", () => ({
@@ -17,7 +22,7 @@ vi.mock("@/services/routeService", () => ({
   fetchStopsForRoute: (...args: unknown[]) => fetchStopsForRoute(...args),
 }));
 
-const { findNearestApproachingBus } = await import("@/services/busLocationService");
+const { fetchBusLocations, findNearestApproachingBus } = await import("@/services/busLocationService");
 
 /* 버스 위치 조회는 노선마다 3초 동안 저장해 둔다. 테스트끼리 저장값을
    나눠 쓰지 않게 테스트마다 다른 노선 ID를 쓴다. */
@@ -44,6 +49,9 @@ beforeEach(() => {
   // 조회 결과를 남기는 console.info가 테스트 출력을 덮지 않게 끈다.
   vi.spyOn(console, "info").mockImplementation(() => {});
   getBusLocationsByRoute.mockReset();
+  // 아래 "기점 대기" 묶음은 예비 조회(공공데이터포털) 경로를 확인한다.
+  fetchBisBusPositions.mockReset();
+  fetchBisBusPositions.mockResolvedValue(null);
   fetchStopsForRoute.mockReset();
   fetchStopsForRoute.mockResolvedValue(STOPS);
 });
@@ -107,5 +115,62 @@ describe("기점 대기 판정 (atOrigin)", () => {
     ]);
     const result = await findNearestApproachingBus(makeRoute(), TARGET);
     expect(result.bus).toEqual({ stopsAway: 1, vehicleNo: "전주1310", atOrigin: false });
+  });
+});
+
+describe("버스 위치를 받는 곳", () => {
+  const position = (vehicleNo: string, nodeOrder: number) => ({
+    vehicleNo,
+    nodeOrder,
+    lat: 35.8,
+    lng: 127.1,
+  });
+
+  it("교통정보센터 위치를 먼저 쓰고 한도가 있는 API는 부르지 않는다", async () => {
+    fetchBisBusPositions.mockResolvedValue([position("2086", 3)]);
+    const [bus] = await fetchBusLocations(makeRoute());
+    expect(bus).toMatchObject({
+      vehicleNo: "2086",
+      nodeId: "S3",
+      nodeName: "평화동사거리",
+      nodeOrder: 3,
+    });
+    expect(getBusLocationsByRoute).not.toHaveBeenCalled();
+  });
+
+  it("교통정보센터가 '버스 없음'이라고 답하면 그대로 믿는다", async () => {
+    fetchBisBusPositions.mockResolvedValue([]);
+    expect(await fetchBusLocations(makeRoute())).toEqual([]);
+    expect(getBusLocationsByRoute).not.toHaveBeenCalled();
+  });
+
+  it("교통정보센터가 실패하면 예비 API로 받는다", async () => {
+    getBusLocationsByRoute.mockResolvedValue([
+      { busNo: "전주1309", stopStandardid: "S2", brnSeqno: "2", stopKname: "평화동주민센터" },
+    ]);
+    const [bus] = await fetchBusLocations(makeRoute());
+    expect(bus).toMatchObject({ vehicleNo: "전주1309", nodeId: "S2" });
+  });
+
+  it("순번에 구멍이 있는 노선도 순번이 같은 정류장으로 센다", async () => {
+    fetchStopsForRoute.mockResolvedValue([
+      stop(1, "S1", "평화동종점"),
+      stop(3, "S3", "평화동사거리"),
+      stop(4, "S4", "평화그린1차아파트"),
+    ]);
+    fetchBisBusPositions.mockResolvedValue([position("2086", 3)]);
+    const result = await findNearestApproachingBus(makeRoute(), TARGET);
+    expect(result.bus).toEqual({ stopsAway: 1, vehicleNo: "2086", atOrigin: false });
+  });
+
+  it("순번이 같은 정류장이 없으면 기점에 있다고 말하지 않는다", async () => {
+    fetchStopsForRoute.mockResolvedValue([
+      stop(1, "S1", "평화동종점"),
+      stop(3, "S3", "평화동사거리"),
+      stop(4, "S4", "평화그린1차아파트"),
+    ]);
+    fetchBisBusPositions.mockResolvedValue([position("2086", 2)]);
+    const result = await findNearestApproachingBus(makeRoute(), TARGET);
+    expect(result.bus).toEqual({ stopsAway: 2, vehicleNo: "2086", atOrigin: false });
   });
 });

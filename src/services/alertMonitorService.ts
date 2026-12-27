@@ -488,14 +488,16 @@ async function checkActiveAlerts(
       });
       if (decision.boundSeen) seen[seenKey] = now;
 
-      for (const { bus, stopsRemaining } of decision.fires) {
+      for (const { bus, busIndex, stopsRemaining } of decision.fires) {
+        // 위치 응답에 정류장 이름이 없으면 노선 목록의 이름을 쓴다.
+        const busStopName = bus.nodeName || stops[busIndex].name;
         // 폴링 사이에 버스가 목표 정류장까지 통째로 지나쳤으면 stopsRemaining이
         // 0 이하가 된다. 그대로 표시하면 "약 -2정거장"처럼 나오므로 문구를 분기한다.
         const title = "하차 알람";
         const body =
           stopsRemaining > 0
-            ? `${alert.routeName} · ${bus.nodeName} 부근\n${alert.targetStation} 하차까지 약 ${stopsRemaining}정거장`
-            : `${alert.routeName} · ${bus.nodeName} 부근\n${alert.targetStation} 정류장에 이미 도착했거나 지나쳤을 수 있어요`;
+            ? `${alert.routeName} · ${busStopName} 부근\n${alert.targetStation} 하차까지 약 ${stopsRemaining}정거장`
+            : `${alert.routeName} · ${busStopName} 부근\n${alert.targetStation} 정류장에 이미 도착했거나 지나쳤을 수 있어요`;
 
         if (alert.sound) startDropoffAlarm(title, body);
         if (alert.vibrate) vibrate();
@@ -510,8 +512,8 @@ async function checkActiveAlerts(
           // 나중에 기록을 봤을 때 실제 울린 시점과 숫자가 어긋난다.
           body:
             stopsRemaining > 0
-              ? `${alert.routeName} 버스가 ${alert.targetStation} 정류장에 ${stopsRemaining}정거장 전입니다. (${bus.nodeName})`
-              : `${alert.routeName} 버스가 ${alert.targetStation} 정류장에 이미 도착했거나 지나쳤을 수 있어요. (${bus.nodeName})`,
+              ? `${alert.routeName} 버스가 ${alert.targetStation} 정류장에 ${stopsRemaining}정거장 전입니다. (${busStopName})`
+              : `${alert.routeName} 버스가 ${alert.targetStation} 정류장에 이미 도착했거나 지나쳤을 수 있어요. (${busStopName})`,
           time: recordTime(),
           read: false,
           type: "dropoff",
