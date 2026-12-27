@@ -248,7 +248,7 @@ export function MyScreen() {
             {state.favorites.length === 0 ? (
               <p className="text-body text-muted text-center py-6">즐겨찾기가 없어요</p>
             ) : (
-              <div className="max-h-60 overflow-y-auto overscroll-contain divide-y divide-line">
+              <div className="divide-y divide-line">
               {state.favorites.map((fav) => (
                   <div
                     key={fav.id}
