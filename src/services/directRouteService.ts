@@ -87,16 +87,19 @@ export async function findDirectRoutes(
   );
 }
 
+/** 승차 정류장 도착 정보. null은 오는 버스가 없음, "failed"는 연결하지 못해 모름. */
+export type LiveArrival = ArrivalInfo | null | "failed";
+
 /**
  * 결과의 승차 정류장에 지금 어떤 버스가 오는지 붙인다. 상위 MAX_LIVE_ARRIVALS개만
  * 순서대로 부르고(한꺼번에 보내지 않음), 한 줄이 실패해도 나머지는 계속한다.
- * 실패한 줄은 map에 넣지 않아 화면이 "정보 없음"으로 보여 준다(옛 값을 남기지
- * 않는다. CLAUDE.md 4장).
+ * 실패한 줄은 "failed"로 알려 화면이 "연결 실패"로 보여 준다. 옛 값을 남기지 않고
+ * (CLAUDE.md 4장), 오는 버스가 없는 것(null)과도 섞지 않는다.
  */
 export async function fetchLiveArrivals(
   results: DirectRouteResult[],
   isCancelled: () => boolean,
-  onArrival: (key: string, info: ArrivalInfo | null) => void,
+  onArrival: (key: string, info: LiveArrival) => void,
 ): Promise<void> {
   for (const result of results.slice(0, MAX_LIVE_ARRIVALS)) {
     if (isCancelled()) return;
@@ -113,7 +116,7 @@ export async function fetchLiveArrivals(
       onArrival(key, info);
     } catch {
       if (isCancelled()) return;
-      onArrival(key, null);
+      onArrival(key, "failed");
     }
   }
 }

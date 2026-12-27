@@ -11,7 +11,6 @@ import {
   Bus,
   ChevronDown,
   ChevronRight,
-  MapPin,
   Pin,
   Plus,
   Search,
@@ -29,7 +28,10 @@ import { heroArrivalView, pickHeroFavoriteForSlot } from "@/lib/heroArrival";
 import { rowScheduleLabel } from "@/lib/heroSchedule";
 import { currentCommuteSlot, msUntilSlotChange, type CommuteConfig, type CommuteSlot } from "@/lib/commute";
 import { commuteConfigOf, loadSettings } from "@/lib/appSettings";
-import { favoriteSubtitle, favoriteTitle } from "@/lib/favoriteDisplay";
+import { favoriteArsId, favoriteSubtitle, favoriteTitle } from "@/lib/favoriteDisplay";
+import { removeFavoriteWithUndo } from "@/store/removeFavorite";
+import { RouteBadge, StationBadge } from "@/components/ui";
+import { useSlowLoading } from "@/hooks/useSlowLoading";
 import { isSettled } from "@/lib/asyncStatus";
 
 /* 카드를 누를 때 쓰는 공통 클래스.
@@ -94,6 +96,7 @@ function useCommuteSlot(cfg: CommuteConfig | null): CommuteSlot | null {
 }
 
 function ArrivalSkeleton() {
+  const slow = useSlowLoading(true);
   /* 도착 칸과 같은 크기(분 줄 1.5rem + 정거장 줄 1.125rem)로 깔아 둔다.
      값이 들어올 때 줄 높이가 그대로라 카드가 커졌다 작아졌다 하지 않는다 —
      20초마다 갱신되므로 여기서 1px이라도 달라지면 목록 전체가 주기적으로
@@ -104,7 +107,12 @@ function ArrivalSkeleton() {
         <span className="block h-5 w-10 rounded-md bg-line animate-pulse" />
       </span>
       <span className="h-4.5 flex items-center justify-end">
-        <span className="block h-3 w-12 rounded bg-line animate-pulse" />
+        {/* 오래 걸리면 아랫줄에 이유를 쓴다. 칸이 64px이라 짧게 쓴다. */}
+        {slow ? (
+          <span className="text-caption text-muted animate-fade-in" role="status">확인 중</span>
+        ) : (
+          <span className="block h-3 w-12 rounded bg-line animate-pulse" />
+        )}
       </span>
     </>
   );
@@ -164,7 +172,8 @@ function FavoriteArrivalInfo({
   /* tabular-nums: 20초마다 값이 갱신될 때 자릿수가 바뀌어도 숫자 폭이
      고정이라 옆의 아이콘이 좌우로 밀리지 않는다. 값이 바뀌면 key가 바뀌어
      새 값이 150ms 동안 나타난다. */
-  const rowSchedule = state === "error" ? rowScheduleLabel(route, new Date()) : null;
+  const rowSchedule =
+    state === "empty" || state === "error" ? rowScheduleLabel(route, new Date()) : null;
 
   const top =
     state === "normal" ? (
@@ -189,10 +198,10 @@ function FavoriteArrivalInfo({
         출발 전
       </span>
     ) : (
-      /* 정보 없음. 운행 전·운행 종료가 노선 목록의 첫차·막차로 분명하면 그 사실을
+      /* 오는 버스 없음, 또는 연결 실패. 운행 전·운행 종료가 노선 목록의 첫차·막차로 분명하면 그 사실을
          쓴다(6단계). 행은 시간표(ITS)를 따로 부르지 않는다. */
-      <span key={`error-${rowSchedule?.top ?? ""}`} className="text-body text-muted whitespace-nowrap">
-        {rowSchedule?.top ?? "정보 없음"}
+      <span key={`none-${state}-${rowSchedule?.top ?? ""}`} className="text-body text-muted whitespace-nowrap">
+        {rowSchedule?.top ?? (state === "error" ? "연결 실패" : "버스 없음")}
       </span>
     );
 
@@ -334,10 +343,14 @@ export function HomeScreen({
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await triggerArrivalRefresh();
-      showToast("새로고침했어요");
+      const { total, failed } = await triggerArrivalRefresh();
+      /* 예전에는 도착 조회가 실패를 안에서 삼켜, 인터넷이 끊겨도 "새로고침했어요"가
+         떴다. 실패한 수를 받아 그대로 말한다. */
+      if (failed === 0) showToast("새로고침했어요", "success");
+      else if (failed === total) showToast("갱신하지 못했어요. 인터넷 연결을 확인해 주세요", "error");
+      else showToast("일부 도착 정보를 갱신하지 못했어요", "error");
     } catch {
-      showToast("갱신에 실패했어요");
+      showToast("갱신하지 못했어요. 인터넷 연결을 확인해 주세요", "error");
     } finally {
       setRefreshing(false);
     }
@@ -385,8 +398,7 @@ export function HomeScreen({
       onNavigate("bus", undefined, {
         id: fav.refId,
         name: fav.name,
-        arsId:
-          fav.label !== "정류장" ? fav.label : undefined,
+        arsId: favoriteArsId(fav),
       });
       return;
     }
@@ -513,14 +525,7 @@ export function HomeScreen({
                      7-5에 따라 "기점 → 종점" 대신 "{종점} 방면"으로 쓴다. */
                   const directionRoute = matchedRoute ?? stopRoute;
 
-                  // route와 stop_route는 실제 버스 노선이라 본선/분선 카테고리 색을
-                  // 적용한다. station(집/회사)은 노선 카테고리가 없어 브랜드 블루로
-                  // 통일 — 셋 다 배경을 칠해 즐겨찾기 배지끼리 시각적으로 일관되게 한다.
-                  const categoryRoute = matchedRoute ?? stopRoute;
-                  const isMain = categoryRoute
-                    ? isMainRoute(categoryRoute.name)
-                    : true;
-                  const badgeBg = isMain ? "bg-route-main" : "bg-route-branch";
+                  const isMain = isMainRoute(directionRoute?.name);
 
                   const routeNumber =
                     matchedRoute?.number ?? fav.name.replace(/번$/, "").trim();
@@ -537,12 +542,8 @@ export function HomeScreen({
                      이름 자리에 쓴다(7-5). 예전에는 이 이름이 아랫줄 앞에 작게
                      붙었는데, 그 전에는 홈 어디에도 나오지 않아 "이름 변경이
                      저장되지 않는다"고 보였다. */
-                  const title = favoriteTitle(fav, isRoute ? routeNumber : badgeNumber);
-                  const subtitle = favoriteSubtitle(
-                    fav,
-                    directionRoute,
-                    isRoute ? routeNumber : badgeNumber,
-                  );
+                  const title = favoriteTitle(fav, isRoute ? routeNumber : undefined);
+                  const subtitle = favoriteSubtitle(fav, directionRoute);
 
                   return (
                     <li key={fav.id} className="relative">
@@ -557,29 +558,21 @@ export function HomeScreen({
                            어긋나 보인다(예전 독립 카드 시절에는 살짝 줄였다). */
                         className={`w-full min-h-16 px-4 py-2 flex items-center gap-4 text-left ${ROW_PRESSABLE}`}
                       >
-                        {/* 왼쪽 배지 48×36 (7-5). 노선 번호만 크게 넣는다.
-                            예전 배지는 번호 아래 본선/분선을 작게 적었는데, 7-5 배지에는
-                            자리가 없다. 화면 읽기 프로그램에는 글자로 남긴다. 투명도를
-                            주지 않는다 — 새 배지 색 위에서 white/75는 4.5:1이 안 나온다. */}
-                        <span
-                          className={`w-12 h-9 rounded-tile flex items-center justify-center shrink-0 text-white ${badgeBg}`}
-                        >
-                          {isStation ? (
-                            /* 정류장 즐겨찾기는 노선 번호가 없다. 정류장 번호를 크게
-                               넣는 대신 핀 아이콘으로 종류를 보인다. */
-                            <MapPin className="w-5 h-5" aria-hidden="true" />
-                          ) : (
-                            <span className="text-body-strong font-bold tabular-nums truncate max-w-full px-2">
-                              {badgeNumber}
-                            </span>
-                          )}
-                          <span className="sr-only">
-                            {isStation ? "정류장" : isMain ? "본선" : "분선"}
-                          </span>
-                        </span>
+                        {/* 왼쪽 배지(7-5). 정류장 즐겨찾기는 노선 번호가 없어 핀으로 종류를
+                            보인다. */}
+                        {isStation ? (
+                          <StationBadge />
+                        ) : (
+                          <RouteBadge number={badgeNumber} isMain={isMain} />
+                        )}
 
                         <span className="flex-1 min-w-0">
-                          <span className="block text-body-strong text-ink truncate">{title}</span>
+                          {/* 긴 정류장 이름은 두 줄까지 보여 준다. 한 줄에서 자르면
+                              "고속버스터미널입…"처럼 어느 정류장인지 알 수 없다. 이름은
+                              받아 둔 값이라 20초 갱신 때 줄 수가 바뀌지 않는다. */}
+                          <span className="block text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                            {title}
+                          </span>
                           {/* 방향을 아직 못 구해도 줄 높이는 그대로 둔다. */}
                           <span className="block h-4.5 text-caption text-muted truncate">
                             {subtitle}
@@ -632,7 +625,7 @@ export function HomeScreen({
                                 dispatch({ type: "SET_FAVORITE_PIN", id: fav.id, pinned: next });
                                 /* 고정하면 이 행은 히어로로 올라가 목록에서 사라진다.
                                    화면이 내려가 있으면 히어로가 안 보이므로 글로 알린다. */
-                                showToast(next ? "내 정류장으로 고정했어요" : "고정을 해제했어요");
+                                showToast(next ? "내 정류장으로 고정했어요" : "고정을 해제했어요", "success");
                               }}
                               aria-label={fav.pinned ? "내 정류장 고정 해제" : "내 정류장으로 고정"}
                               aria-pressed={!!fav.pinned}
@@ -648,10 +641,7 @@ export function HomeScreen({
                           )}
                           <button
                             type="button"
-                            onClick={() => {
-                              dispatch({ type: "REMOVE_FAVORITE", id: fav.id });
-                              showToast("삭제했어요");
-                            }}
+                            onClick={() => removeFavoriteWithUndo(dispatch, state.favorites, fav)}
                             aria-label={`${title} 즐겨찾기 삭제`}
                             className="relative w-7 h-7 rounded-full bg-danger text-white flex items-center justify-center touch-manipulation press before:content-[''] before:absolute before:-inset-2"
                           >

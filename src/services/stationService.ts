@@ -5,7 +5,7 @@ import { fetchRoutesForStop } from "@/services/routeService";
 import { findNearestApproachingBus } from "@/services/busLocationService";
 import { getRouteCategory, type RouteCategory } from "@/lib/routeCategory";
 import { parseTagoArrival, resolveArrival, type TagoArrival } from "@/lib/arrivalMatch";
-import type { Station } from "@/types/route";
+import type { Route, Station } from "@/types/route";
 
 function mapToStation(raw: Record<string, string>): Station {
   return {
@@ -27,6 +27,13 @@ export async function searchStations(query: string): Promise<Station[]> {
 export interface StationRoute {
   routeId: string;
   routeNo: string;
+  /**
+   * 우리 DB의 노선. 방면을 보여 주고 노선 상세를 열 때 쓴다.
+   * 예전에는 화면이 노선 "번호"로 다시 찾아서, 번호가 같은 다른 노선의 방면이 나오고
+   * 누르면 그 노선이 열렸다(노선·정류장 조합의 51%가 틀릴 수 있었다). 이 목록을 만든
+   * 노선을 그대로 넘기면 다시 찾을 일이 없다.
+   */
+  route: Route;
   /** TAGO 원문 노선유형("일반버스" 등). 표시용이며 본선/분선 판정에는 쓰지 않는다. */
   routeTp: string;
   /** 우리 DB 기준 본선/분선. 목록을 만드는 시점의 route.name에서 판정한다. */
@@ -74,12 +81,20 @@ export function toTagoNodeId(nodeId: string): string {
 export async function fetchRoutesForStation(nodeId: string): Promise<StationRoute[]> {
   const jeonjuNodeId = stripCityPrefix(nodeId);
 
+  let tagoFailed = false;
   const [staticRoutes, arrivalItems, bisItems] = await Promise.all([
     fetchRoutesForStop(jeonjuNodeId),
     // TAGO는 "JUB" 접두사가 붙은 정류장 ID만 안다(toTagoNodeId 참고).
-    getSttnAcctoArvlPrearngeInfoList(toTagoNodeId(nodeId)).catch(() => []),
+    getSttnAcctoArvlPrearngeInfoList(toTagoNodeId(nodeId)).catch(() => {
+      tagoFailed = true;
+      return [];
+    }),
     fetchBisArrivals(jeonjuNodeId),
   ]);
+
+  // 도착 목록 두 곳이 모두 실패했으면 "오는 버스 없음"이 아니라 모르는 것이다.
+  // 예전에는 빈 목록으로 이어져 연결이 끊겨도 "도착 예정인 버스가 없어요"가 나왔다.
+  if (tagoFailed && bisItems === null) throw new Error("도착 정보를 불러오지 못했습니다.");
 
   // TAGO의 routeid("JUB<brtStdid>")는 접두사만 다를 뿐 우리 앱의
   // route.id(brtStdid)와 같은 숫자를 쓰므로, 접두사를 떼면 정확한 방향의
@@ -131,6 +146,7 @@ export async function fetchRoutesForStation(nodeId: string): Promise<StationRout
     return {
       routeId: `JUB${route.id}`,
       routeNo: route.number,
+      route,
       routeTp: routeTpById.get(route.id) ?? "",
       category: getRouteCategory(route.name),
       // 화면은 초 단위 값을 받아 다시 분으로 내린다.

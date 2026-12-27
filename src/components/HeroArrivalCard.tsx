@@ -5,6 +5,7 @@ import { heroArrivalView, updatedLabel, type HeroArrivalView } from "@/lib/heroA
 import { heroScheduleNote, type HeroScheduleNote } from "@/lib/heroSchedule";
 import { serviceStatus } from "@/lib/serviceSchedule";
 import { useTodayTimetable } from "@/hooks/useTodayTimetable";
+import { useSlowLoading } from "@/hooks/useSlowLoading";
 import { prefersReducedMotion } from "@/lib/motion";
 import { MiniRouteLine } from "@/components/MiniRouteLine";
 import { ReliabilityChip } from "@/components/ui";
@@ -76,7 +77,7 @@ export function HeroArrivalCard({
      충분), 받는 것도 노선당 하루 한 번이다. 실시간 값이 있는 상태에서는 부르지
      않는다. 20초 갱신에는 들어가지 않는다. */
   const needsTimetable =
-    (view.state === "error" || view.state === "atOrigin") &&
+    (view.state === "empty" || view.state === "error" || view.state === "atOrigin") &&
     route !== undefined &&
     serviceStatus(nowDate, route.firstBus, route.lastBus).kind === "running";
   const timetable = useTodayTimetable(route?.id, needsTimetable);
@@ -147,6 +148,8 @@ export function HeroArrivalCardView({
     // 동작 줄이기에서는 바퀴가 돌지 않아 "한 바퀴 끝" 신호가 오지 않는다. 바로 끝낸다.
     if (!refreshing && prefersReducedMotion()) setSpinning(false);
   }, [refreshing]);
+  const slow = useSlowLoading(state === "loading");
+  const noArrival = state === "empty" || state === "error";
   const hasData =
     state === "normal" || state === "arriving" || state === "stopsOnly" || state === "atOrigin";
 
@@ -182,7 +185,13 @@ export function HeroArrivalCardView({
             글자 자체 여백이 있어 붙여도 답답하지 않다. */}
         <span className="h-8 flex items-center min-w-0">
           {state === "loading" ? (
-            <span className="block h-5 w-28 rounded-full bg-white/20 animate-pulse" />
+            slow ? (
+              <span className="text-body text-white/90 animate-fade-in" role="status">
+                도착 정보 확인 중
+              </span>
+            ) : (
+              <span className="block h-5 w-28 rounded-full bg-white/20 animate-pulse" />
+            )
           ) : schedule ? (
             /* 시간표 문구. 앞부분(기점 이름)은 길면 잘리고, 시각이 든 뒷부분은
                항상 다 보인다. */
@@ -203,15 +212,15 @@ export function HeroArrivalCardView({
           )}
         </span>
 
-        {/* 5줄: 미니 노선도. 정보 없음이면 같은 높이로 비워 둔다. */}
+        {/* 5줄: 미니 노선도. 오는 버스가 없거나 연결하지 못했으면 같은 높이로 비워 둔다. */}
         <span className="mt-2 h-7 flex items-center">
           {state === "loading" && (
             <span className="block h-2 w-full rounded-full bg-white/20 animate-pulse" />
           )}
           {hasData && <MiniRouteLine stopsAway={stopsAway} atOrigin={state === "atOrigin"} />}
-          {/* 정보 없음에서 시간표 문구를 쓸 때는 노선도 자리에 "기점 출발 시각"임을
+          {/* 그때 시간표 문구를 쓸 때는 노선도 자리에 "기점 출발 시각"임을
               밝히는 한 줄을 둔다. 14px 미만이라 흰색 100%다(4-4). */}
-          {state === "error" && schedule?.note && (
+          {noArrival && schedule?.note && (
             <span className="min-w-0 text-caption text-white truncate">{schedule.note}</span>
           )}
         </span>
@@ -268,8 +277,10 @@ function subText({ state, stopsAway }: HeroArrivalView, origin?: string): string
     case "atOrigin":
       // 기점 이름을 아직 못 구했으면(노선 목록 전) 일반 이름으로 쓴다.
       return `${origin ?? "기점"}에서 기다려요`;
-    case "error":
+    case "empty":
       return "잠시 후 다시 확인해요";
+    case "error":
+      return "새로고침을 눌러 주세요";
     default:
       return "";
   }
@@ -289,12 +300,15 @@ function HeroBigRow({
     return <span className="block h-16 w-[7.5rem] rounded-tile bg-white/20 animate-pulse" />;
   }
 
-  if (state === "error") {
-    /* 운행 전·운행 종료면 "도착 정보 없음" 대신 그 사실을 크게 쓴다(6단계). 버스가
+  if (state === "empty" || state === "error") {
+    /* 버스가 없는 것과 연결하지 못한 것을 나눠 말한다. 예전에는 둘 다 "도착 정보
+       없음"이라, 인터넷이 끊겨도 버스가 없는 줄 알았다.
+       운행 전·운행 종료면 그 대신 그 사실을 크게 쓴다(6단계). 버스가
        없는 이유가 시간표로 분명할 때만이다. */
-    const text = schedule?.big ?? "도착 정보 없음";
+    const text =
+      schedule?.big ?? (state === "error" ? "연결하지 못했어요" : "오는 버스가 없어요");
     return (
-      <span key={`error-${text}`} className="text-headline animate-fade-in">
+      <span key={`none-${text}`} className="text-headline animate-fade-in">
         {text}
       </span>
     );

@@ -30,6 +30,9 @@ describe("heroScheduleNote — 정보 없음(error)", () => {
   });
 
   it("운행 중인데 시간표가 없거나 오늘 남은 출발이 없으면 원래 문구(null)", () => {
+    expect(heroScheduleNote("empty", ROUTE, "평화동종점", at(14, 5), TIMES)).toEqual(
+      heroScheduleNote("error", ROUTE, "평화동종점", at(14, 5), TIMES),
+    );
     expect(heroScheduleNote("error", ROUTE, "평화동종점", at(14, 5), null)).toBeNull();
     expect(heroScheduleNote("error", ROUTE, "평화동종점", at(14, 50), TIMES)).toBeNull();
   });

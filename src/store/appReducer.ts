@@ -1,5 +1,6 @@
 import type { AlertSetting, Favorite } from "@/types";
 import type { AppState, Action, StorageLoadError } from "@/store/appContext";
+import { withNickname } from "@/lib/favoriteDisplay";
 
 /**
  * 앱 상태 reducer.
@@ -17,7 +18,7 @@ export const RECENT_ROUTES_LIMIT = 5;
  * 플래그를 내려서 저장이 재개되게 한다.
  *
  * SYNC_FAVORITE_* 같은 자동 보정에는 적용하지 않는다. 그건 사용자의 의사가
- * 아니라 백그라운드 동작이라, 그걸로 저장을 재개하면 예시 데이터가 원래
+ * 아니라 백그라운드 동작이라, 그걸로 저장을 재개하면 빈 목록이 원래
  * 저장값을 덮어쓰는 걸 막지 못한다.
  */
 function clearStorageError(
@@ -99,6 +100,30 @@ function setFavoriteCommute(
   );
 }
 
+/**
+ * 지운 즐겨찾기를 원래 자리에 되돌린다.
+ *
+ * 되돌리기 전에 같은 것을 다시 추가했으면 둘이 되지 않게 그대로 둔다. 그 사이 다른
+ * 즐겨찾기를 고정하거나 같은 시간대로 지정했으면, 나중에 한 쪽을 남기고 되돌리는
+ * 항목의 지정은 뺀다(고정과 시간대는 하나씩만 있어야 한다).
+ */
+function restoreFavorite(favorites: Favorite[], favorite: Favorite, index: number): Favorite[] {
+  if (
+    favorites.some(
+      (f) => f.id === favorite.id || (f.refId === favorite.refId && f.type === favorite.type),
+    )
+  ) {
+    return favorites;
+  }
+  let restored = favorite;
+  if (favorites.some((f) => f.pinned)) restored = withoutPin(restored);
+  if (favorites.some((f) => f.commute && f.commute === restored.commute)) {
+    restored = withoutCommute(restored);
+  }
+  const at = Math.min(Math.max(index, 0), favorites.length);
+  return [...favorites.slice(0, at), restored, ...favorites.slice(at)];
+}
+
 /** 차량 고정 관련 키(vehicleNo, boundAt, awaitingVehicle)를 모두 뺀 알림. */
 function withoutVehicle(alert: AlertSetting): AlertSetting {
   const next = { ...alert };
@@ -147,11 +172,20 @@ export function reducer(state: AppState, action: Action): AppState {
         favorites: state.favorites.filter((f) => f.id !== action.id),
         storageError: clearStorageError(state.storageError, "favorites"),
       };
+    case "RESTORE_FAVORITE": {
+      const favorites = restoreFavorite(state.favorites, action.favorite, action.index);
+      if (favorites === state.favorites) return state;
+      return {
+        ...state,
+        favorites,
+        storageError: clearStorageError(state.storageError, "favorites"),
+      };
+    }
     case "RENAME_FAVORITE":
       return {
         ...state,
         favorites: state.favorites.map((f) =>
-          f.id === action.id ? { ...f, label: action.label } : f
+          f.id === action.id ? withNickname(f, action.nickname) : f
         ),
         storageError: clearStorageError(state.storageError, "favorites"),
       };
@@ -254,7 +288,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "DISMISS_STORAGE_ERROR":
       // 배너만 숨긴다. 저장 잠금(favorites/alerts 플래그)은 그대로 둔다 —
       // 여기서 같이 풀면 직후에 도는 SYNC_FAVORITE_* 자동 보정만으로
-      // 예시 데이터가 원래 저장값을 덮어쓴다.
+      // 빈 목록이 원래 저장값을 덮어쓴다.
       if (!state.storageError) return state;
       return { ...state, storageError: { ...state.storageError, dismissed: true } };
     default:

@@ -76,6 +76,10 @@ export default {
            "녹색 복원"에 근거). */
         route: {
           main: 'rgb(var(--c-route-main) / <alpha-value>)',     // 본선 (라이트 #2563EB, 5.2:1)
+          /* 노선 배지(ui.tsx RouteBadge)의 연한 바탕. 번호는 ink다. 본선은 파랑, 분선은
+             초록 기운이고, 분선은 배지 안 글자로도 적는다. */
+          'main-soft': 'rgb(var(--c-route-main-soft) / <alpha-value>)', // 라이트 #E8F0FE
+          'branch-soft': 'rgb(var(--c-route-branch-soft) / <alpha-value>)', // 라이트 #E0F7EC
           branch: 'rgb(var(--c-route-branch) / <alpha-value>)', // 분선 (라이트 #059669, emerald-600, 3.8:1). 색약 모드는 변수만 바꾼다(index.css)
         },
 

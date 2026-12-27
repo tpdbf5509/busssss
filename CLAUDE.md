@@ -67,6 +67,8 @@ public/                manifest.json, sw.js, icons/
 - **버스 위치는 정류장 단위입니다.** 전주 실시간 API는 GPS 좌표가 아니라 "가장 가까운 정류장 순번"만 줍니다. 지도 위 정확한 위치나 정류장 사이 연속 이동은 표시할 수 없습니다.
 - **도착 시간은 GPS로 본 그 버스의 것만 씁니다**(`lib/arrivalMatch.ts`의 `resolveArrival`, 홈·정류장·길찾기 공통). TAGO 도착 목록은 3~5분 동안 같은 값에 멈춰 있어(실측 2026-12-25, 정류장 8곳) 그대로 쓰면 실제보다 늦고, 지나간 버스의 시간이 다음 버스에 붙습니다("32정거장 전인데 1분"). 순서: ① ITS 도착 목록(30초 안쪽으로 바뀜, 대략 9정거장 안의 버스만)에서 차량번호가 같은 버스 ② TAGO 시간을 GPS 정거장 수에 맞춰 줄인 값 ③ 시간 없이 정거장 수만. TAGO 값을 그대로 화면에 쓰지 않습니다.
 - **도착 분은 내림입니다**(`arrivalMinutesFromSeconds`). 반올림으로 바꾸지 않습니다. 늦게 말하면 버스를 놓치기 때문입니다.
+- **`fetchArrivalInfo`가 `null`이면 "확인해 보니 오는 버스가 없음"이고, 연결 실패는 `ArrivalUnavailableError`를 던집니다.** 두 가지를 섞지 않습니다(화면 상태 `empty` / `error`, 길찾기는 `"failed"`). 새로고침 결과는 `triggerArrivalRefresh()`가 돌려주는 성공·실패 수로 알립니다.
+- **노선은 번호가 아니라 ID나 `Route`로 넘깁니다.** 같은 번호가 방향·분선별로 여러 개라 번호로 다시 찾으면 다른 노선이 나옵니다. 정류장 화면은 `StationRoute.route`를 그대로 씁니다.
 - `ArrivalInfo.minutes === null`은 "시간을 믿을 수 없음"입니다. 이때도 `stopsAway`는 GPS 확인 값이라 그대로 보여 줍니다.
 - `ArrivalInfo.atOrigin`은 가장 가까운 버스가 노선 첫 정류장(기점)에 서 있다는 뜻입니다. 버스 위치를 정류장 ID나 이름으로 확인한 경우만 켜집니다(순번 어림잡기로는 켜지 않음). 기점에 선 버스는 TAGO 도착 목록에 없어 시간이 비므로, 홈은 "출발 전"으로 보여 줍니다(DESIGN.md 7-3).
 - **도착 시간을 보여 주는 화면은 모두 20초마다 갱신하고, 30초 넘은 값은 지웁니다**(`lib/arrivalFreshness.ts`). 정류장 화면과 길찾기는 예전에 한 번만 받아서 버스가 코앞인데 15분으로 남았습니다(2026-12-26 제보). 화면이 숨겨지면 멈추고, 다시 열면 옛 값 대신 불러오는 중을 보여 줍니다. 정류장 화면은 "실시간 도착" 탭을 보는 동안만 갱신합니다.
@@ -79,6 +81,8 @@ public/                manifest.json, sw.js, icons/
   - `busssss_favorites_v1`, `busssss_alerts_v1`, `busssss_recent_routes_v1`, `busssss_alert_records_v1`(알림 센터), `busssss_settings_v1`(큰 글씨·색약·시간대별 내 정류장·화면 모드·음성 안내), `busssss_bis_times_v1`(오늘 날짜의 ITS 배차시간표, 노선별, 날짜가 다르면 버림)
   - 하차 알림 감시용: `busssss_alert_fired_v1`(이미 울린 알림, 중복 방지), `busssss_alert_vehicle_seen_v1`(고정한 차량을 마지막으로 본 시각)
 - 저장 형식을 바꿀 때는 예전 데이터가 그대로 읽히게 합니다. 새 필드는 선택 필드(`?`)로 추가합니다.
+- 즐겨찾기 이름: 사용자가 붙인 이름은 `Favorite.nickname?`(선택 필드), `label`은 노선·정류장 번호입니다. 예전에는 이름이 `label`을 덮어써서, 읽을 때 `normalizeFavorite`가 옮깁니다. 화면에 쓸 이름과 둘째 줄은 `lib/favoriteDisplay.ts`만 씁니다. 손대지 않은 옛 예시 즐겨찾기는 읽을 때 뺍니다(`lib/exampleFavorites.ts`). 처음 여는 앱은 빈 목록입니다.
+- 즐겨찾기를 지울 때는 `store/removeFavorite.ts`를 써서 "되돌리기"를 함께 띄웁니다.
 - 즐겨찾기 종류: `station`(정류장), `route`(노선), `stop_route`(정류장+노선, 도착 시간이 있는 유일한 종류)
 - 하차 알림 탄 차량 고정(`AlertSetting`, 선택 필드): `vehicleNo?`·`boundAt?`가 있으면 그 차량만 보고 울립니다. 고정은 이번 탑승 한 번이라, 울린 뒤·30분 안 보일 때·3시간 뒤에 풀리고 `awaitingVehicle?: true`(다시 고르기 대기, 울리지 않음)가 됩니다. 셋 다 없으면 예전처럼 모든 차량 기준이고 예전 저장값과 같은 모양입니다. 규칙은 `lib/dropoffAlert.ts`, 근거는 `DESIGN.md` 12장 "하차 알림 차량 고정".
 - 화면 모드(7단계): `AppSettings.themeMode: "light" | "dark" | "system"`(선택 필드, 기본 `"light"`). `darkMode`는 `themeMode === "dark"`의 거울이다. 예전 저장값은 `themeMode`가 없으면 끄기로 읽고 옛 `darkMode: true`는 읽지 않는다(`parseSettings`). `index.html`의 작은 스크립트와 `main.tsx`가 첫 화면 전에 `html.dark`를 붙인다(`applyAppearance`). 저장 키·값을 바꾸면 `index.html` 스크립트도 함께 고친다.
@@ -95,11 +99,13 @@ public/                manifest.json, sw.js, icons/
 - 알림(토스트)은 얇은 헤더 바로 아래(`top-safe-16`)에 뜹니다. 3초 동안 히어로 첫 줄을 덮습니다(사용자 결정).
 - 다크 모드: 마이 → 메뉴(≡) → "다크 모드" 끄기 / 켜기 / 기기 설정(기본 끄기). 색은 CSS 변수(`src/index.css`의 `:root`, `html.dark`)이고 값은 `DESIGN.md` 4-7. 상태바·주소창 색(`theme-color`)은 앱 설정에 맞춰 바뀌지만 iOS 홈 화면 앱은 홈 화면에 추가할 때 읽는다(8장).
 - 시간대별 내 정류장: 마이 → 메뉴(≡)에서 켜고 끄고 시간대를 고친다. 출근·퇴근 지정은 마이 → 즐겨찾기 관리의 알약(켠 때만 보임).
+- 마이 즐겨찾기 관리: 줄을 누르면 이름 바꾸기, "더보기(…)"에 이름 바꾸기·홈 화면 바로가기(웹만)·지우기가 있습니다.
+- 정류장 검색의 "다음 ○○": `useNextStopNames` → `services/nextStopService.ts`. 검색 결과에만 붙이고(요청 2번, 저장함) 전체 목록에는 쓰지 않습니다.
 - 음성 안내: 마이 → 메뉴(≡) → "음성 안내"(기본 꺼짐). 켜면 하차 알림이 울릴 때 `lib/voiceGuide.ts`가 내용을 음성 합성(speechSynthesis, ko-KR)으로 읽고, 알람을 끄면 읽던 것도 멈춥니다. 알림의 소리 설정과는 따로입니다. 켜는 순간 한 번 읽어 보는데, iOS가 사용자가 누른 순간에만 소리를 허용하기 때문입니다. 음성 합성이 없는 기기에서는 켜지지 않고 토스트로 알립니다. 홈·도착 정보를 읽어 주지는 않습니다.
 - 큰 글씨·색약 모드: 마이 → 메뉴(≡) → 더보기. 설정(`lib/appSettings.ts`)은 앱을 열 때 `main.tsx`가 `html`에 붙이고, 마이에서 바꾸면 다시 붙입니다.
-- 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)"), 즐겨찾기·인기 목적지 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 선택한 줄에는 단계(승차 정류장·탑승·정거장 수·하차)와 승차 정류장의 지금 도착 정보를 붙입니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로, 결과를 보는 동안 20초마다 다시). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
+- 길찾기(8단계): 출발·도착 정류장 두 칸에서 고릅니다. 검색 목록은 정류장 번호별로 따로 보여 주고(같은 이름이어도 번호가 다르면 다른 줄, 칸에는 "이름 (번호)", 둘째 줄에 "다음 ○○"), 즐겨찾기 알약은 이름만 알아서 같은 이름 정류장을 길 양쪽까지 한 묶음으로 씁니다. 인기 목적지는 부르는 이름과 정류장 이름이 달라 `lib/popularDestinations.ts`에 실제 정류장 이름을 적어 둡니다. 현재 위치 출발은 칸에 "근처 정류장"으로 보이고, 도착을 고르기 전에는 지도(`components/NearbyMap.tsx`, Leaflet + OpenStreetMap 타일, 지도를 처음 쓸 때 지연 불러오기)에 내 위치와 근처 정류장 번호표를 찍고 아래 목록이 같은 번호로 이름·번호·직선거리를 말합니다. 갈아타지 않고 갈 수 있는 노선을 정거장 수 순으로 보여 줍니다. 결과는 모두 접힌 채 시작하고, 줄마다 방면·정거장 수·도착 시간(위 3개)이 보입니다. 누르면 단계(승차 정류장·탑승·정거장 수·하차)가 펼쳐집니다. 규칙은 `lib/directRoutes.ts`(순수 함수, 시험 있음), 조회는 `services/directRouteService.ts`입니다. 검색 한 번의 요청: 노선-정류장 조회 1회(`in`으로 묶음) + 정류장 목록 최대 6회(5분 저장) + 도착 정보 최대 3회(순서대로, 결과를 보는 동안 20초마다 다시). 정거장 수는 노선 상세와 같은 정류장 목록 위치로 세고(순번 차이 아님), 목록에서 못 찾으면 그 줄을 뺍니다. **걷는 시간, 버스 이동 시간은 보여 주지 않습니다**(걷는 길·소요시간 데이터가 없어 지어낼 수 없음). 현재 위치 출발은 누른 순간의 위치를 한 번만 받아(`lib/geolocation.ts`) 좌표 표 `bus_station_coords`에서 500m 안 정류장을 찾고(`services/nearbyStationService.ts`, `lib/geo.ts`), 승차 정류장까지 **직선거리**만 보여 줍니다. 좌표 표는 `supabase/functions/sync-station-coords`(TAGO 정류소 목록)가 채우며, 표가 비어 있으면 "가까운 정류장을 찾지 못했어요"가 나옵니다. 직행이 없으면 "직행 버스가 없어요"라고 말하고 가짜 경로를 만들지 않습니다.
 - 화면 그리기 예외: 앱 전체와 길찾기 지도는 `ErrorBoundary`(`components/ErrorBoundary.tsx`)로 감쌉니다. 없으면 예외 하나로 앱이 통째로 지워져 하얀 화면만 남습니다(홈 화면 앱 길찾기 위치 허용 직후 실제로 겪음). 앱 전체 화면은 예외 내용을 글자로 보여 줘서 폰 캡처로 원인을 알 수 있습니다. 지도에서 예외가 나면 지도 자리만 안내 글로 바뀌고 목록은 남습니다.
-- 화면이 바뀌면 `ScreenStack`이 예전 화면을 300ms 동안 함께 그립니다. 층마다 자기 스크롤 상자라 새 화면은 맨 위에서 시작합니다. 버스 탭 안(검색 → 정류장 → 노선)도 같은 부품을 한 번 더 씁니다. 보고 있는 탭을 다시 누르면 맨 위로 올라갑니다.
+- 화면이 바뀌면 `ScreenStack`이 예전 화면을 300ms 동안 함께 그립니다. 층마다 자기 스크롤 상자라 새 화면은 맨 위에서 시작합니다. 버스 탭 안(검색 → 정류장 ↔ 노선)도 같은 부품을 한 번 더 씁니다. 노선 상세에서 정류장을, 정류장에서 노선을 이어서 열 수 있고 뒤로 가기는 온 순서대로 돌아갑니다(`BusScreen`의 `opened`). 보고 있는 탭을 다시 누르면 맨 위로 올라갑니다.
 - 탭 화면(홈·버스·길찾기·마이) 머리글의 검은 제목은 같은 높이입니다. 홈은 "전주시 ▾" 아래, 길찾기는 부제 아래, 버스·마이는 `TAB_TITLE_CLASS`(ui.tsx)로 맞춥니다. 새 탭 화면도 이 규칙을 따릅니다.
 
 ## 5-2. Astryx (Meta 디자인 시스템, 일부만 씁니다)
@@ -130,13 +136,15 @@ public/                manifest.json, sw.js, icons/
 - **React 훅을 `map` 안에서 부르지 않습니다.** 목록 항목마다 훅이 필요하면 하위 컴포넌트로 뺍니다(예: `FavoriteArrivalInfo`).
 - **`setInterval`, 이벤트 리스너는 반드시 정리(cleanup)합니다.**
 - **간격은 8의 배수만 씁니다**(padding·margin·gap·위치 띄움: 0, 8, 16, 24, 32px…, Tailwind로는 `2`·`4`·`6`·`8`·`10`·`12`). 크기·모서리·누르는 영역용 음수 값은 예외입니다(`DESIGN.md` 6장).
-- **색은 토큰만 씁니다**(7단계부터 모든 토큰이 CSS 변수라 다크 모드가 변수만 바꿔 동작한다. 새 색은 `index.css`의 `:root`와 `html.dark`에 함께 정하고 `node scripts/contrast-check.mjs`로 대비를 계산한다. **흰 글자가 올라가는 파란 면은 `bg-brand-fill`, 파란 글자·아이콘·테두리는 `brand`** — 다크에서 `brand`만 밝아진다)(`brand`, `brand-fill`, `canvas`, `surface`, `line`, `ink`, `muted`, `faint`, `pending`, `live`(글자)·`live-icon`(아이콘)·`live-bright`(점), `delay`, `route-main`, `route-branch`, `danger`, `star`, `DESIGN.md` 4장). `slate-*`, `blue-*` 같은 원시 색을 새로 쓰지 않습니다. 색약 모드 대체 색은 `index.css`의 토큰 클래스 규칙에 겁니다. 색을 바꾸면 `scripts/contrast-check.mjs`(라이트·다크·색약 네 조합, 값은 `index.css`에서 읽음)로 대비를 다시 계산합니다.
+- **색은 토큰만 씁니다**(7단계부터 모든 토큰이 CSS 변수라 다크 모드가 변수만 바꿔 동작한다. 새 색은 `index.css`의 `:root`와 `html.dark`에 함께 정하고 `node scripts/contrast-check.mjs`로 대비를 계산한다. **흰 글자가 올라가는 파란 면은 `bg-brand-fill`, 파란 글자·아이콘·테두리는 `brand`** — 다크에서 `brand`만 밝아진다)(`brand`, `brand-fill`, `canvas`, `surface`, `line`, `ink`, `muted`, `faint`, `pending`, `live`(글자)·`live-icon`(아이콘)·`live-bright`(점), `delay`, `route-main-soft`, `route-branch-soft`(노선 배지 바탕, 글자는 `ink`), `danger`, `star`, `DESIGN.md` 4장). `slate-*`, `blue-*` 같은 원시 색을 새로 쓰지 않습니다. 색약 모드 대체 색은 `index.css`의 토큰 클래스 규칙에 겁니다. 색을 바꾸면 `scripts/contrast-check.mjs`(라이트·다크·색약 네 조합, 값은 `index.css`에서 읽음)로 대비를 다시 계산합니다.
 - **모바일 기준입니다.** hover 스타일을 쓰지 않고 `active:`만 씁니다. 누르는 요소는 44×44px 이상입니다.
 - **수백 줄이 될 수 있는 목록은 `LongList`로 그립니다**(노선 454개, 정류장 약 2,600개). 전부 그리면 아이폰에서 탭 전환이 0.5초쯤 멈춥니다. 속도를 확인할 때도 운영과 같은 개수의 데이터를 넣습니다(`DESIGN.md` 12장 "탭 반응 지연").
 - **화면이 흔들리지 않게 합니다.** 바뀌는 숫자에는 `tabular-nums`, 로딩·값·오류 상태는 같은 높이를 씁니다.
 - **움직임은 `src/styles/motion.css`의 변수와 클래스만 씁니다**(`DESIGN.md` 6장 "움직임"). 버튼은 `press`, 한 카드 안의 행은 `press-row`, 서랍·시트·팝업은 `Overlay`, 화면 전환은 `ScreenStack`, 헤더는 `AppHeader`입니다. `transition-all`과 화면마다 직접 쓴 시간·곡선은 쓰지 않습니다. 시간을 바꾸면 `lib/motion.ts`의 `MOTION_MS`도 함께 바꿉니다.
 - **화면 안에 `fixed` 요소를 직접 그리지 않습니다.** 화면 전환 층(`ScreenStack`)이 움직일 때 함께 밀립니다. `Overlay`를 쓰면 `#overlay-root`에 그려집니다. 새 스크롤 상자에는 `data-scroll-root`를 붙여야 헤더 접기와 "맨 위로"가 동작합니다.
 - **새 글자 크기는 `rem`으로** 씁니다. px 값은 "큰 글씨" 설정을 따라가지 않습니다.
+- **`showToast`는 종류(`success`·`error`·`info`)를 꼭 적습니다.** 기본값이 없습니다. 예전에는 기본이 성공이라 실패 문구에 초록 체크가 붙었습니다.
+- **노선 번호와 정류장 표시는 `RouteBadge`·`StationBadge`(ui.tsx)를 씁니다.** 노선 한 줄의 글은 `lib/routeLabel.ts`("○○ 방면", "○○ 출발")입니다.
 - **상태는 색만으로 구분하지 않습니다.** 아이콘과 글자를 함께 씁니다(색약 모드 대응).
 - 주석은 한국어로, "무엇"보다 "왜"를 씁니다. 기존 코드의 설명 주석은 근거가 담겨 있으니 지우지 않습니다. 동작을 바꾸면 주석도 함께 고칩니다.
 - import 경로는 `@/` 별칭을 씁니다.

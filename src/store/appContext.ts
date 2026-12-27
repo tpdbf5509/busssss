@@ -13,13 +13,13 @@ import type { Favorite, AlertSetting } from "@/types";
 /**
  * localStorage에서 저장된 데이터를 불러오지 못한 상황.
  *
- * 이때 화면에는 예시(mock) 데이터가 대신 뜨는데, 그 사실을 사용자가 모르면
- * 목록을 건드리는 순간 원래 저장돼 있던 내용이 예시 데이터로 덮어써진다.
+ * 이때 화면에는 빈 목록이 대신 뜨는데, 그 사실을 사용자가 모르면
+ * 목록을 건드리는 순간 원래 저장돼 있던 내용이 빈 목록으로 덮어써진다.
  * 그래서 조용히 넘기지 않고 배너로 알린다(StorageErrorBanner).
  *
  * `dismissed`는 "배너를 닫았다"는 뜻일 뿐, 저장 잠금과는 무관하다. 둘을 같이
  * 묶으면 배너를 닫는 순간 저장이 재개되고, 그 직후 앱이 자동으로 도는
- * 즐겨찾기 보정(SYNC_FAVORITE_*)만으로도 예시 데이터가 원래 저장값을
+ * 즐겨찾기 보정(SYNC_FAVORITE_*)만으로도 빈 목록이 원래 저장값을
  * 덮어쓴다 — 배너가 막으려던 사고를 배너 닫기가 여는 셈이었다.
  * 저장 재개는 오직 사용자가 직접 목록을 편집했을 때만 일어난다.
  */
@@ -58,8 +58,11 @@ export type Action =
   | { type: "SET_REGION"; sido: string; sigungu: string }
   | { type: "ADD_FAVORITE"; favorite: Favorite }
   | { type: "REMOVE_FAVORITE"; id: string }
+  /** 방금 지운 즐겨찾기를 원래 자리(index)에 되돌린다. */
+  | { type: "RESTORE_FAVORITE"; favorite: Favorite; index: number }
   | { type: "ADD_RECENT_ROUTE"; route: Omit<RecentRoute, "viewedAt"> }
-  | { type: "RENAME_FAVORITE"; id: string; label: string }
+  /** 이름 붙이기. 번호(label)는 그대로 두고 nickname만 바꾼다. */
+  | { type: "RENAME_FAVORITE"; id: string; nickname: string }
   /** "내 정류장" 고정/해제. 고정은 하나만 남고, stop_route만 고정된다. */
   | { type: "SET_FAVORITE_PIN"; id: string; pinned: boolean }
   /** 시간대별 "내 정류장" 지정. slot이 null이면 지정을 푼다. 같은 시간대는 하나만 남는다. */

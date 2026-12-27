@@ -57,4 +57,25 @@ describe("정류장 화면의 도착 시간 (홈과 같은 규칙)", () => {
     expect(r820).toMatchObject({ routeNo: "820", arrtime: undefined, arrprevstationcnt: undefined });
     expect(findNearestApproachingBus).toHaveBeenCalledTimes(2);
   });
+
+  it("번호가 같은 다른 노선이 있어도 이 정류장을 지나는 노선을 그대로 넘긴다", async () => {
+    // 예전에는 화면이 번호로 다시 찾아, 같은 번호의 반대 방향 방면이 나왔다.
+    fetchRoutesForStop.mockResolvedValue([
+      { id: "305001493", number: "75", name: "본선75", end: "평화동종점" },
+      { id: "305001492", number: "75", name: "본선75", end: "전북대종점" },
+    ]);
+    getSttnAcctoArvlPrearngeInfoList.mockResolvedValue([]);
+    fetchBisArrivals.mockResolvedValue([]);
+
+    const list = await fetchRoutesForStation("JUB305100650");
+
+    expect(list.map((r) => r.route.end).sort()).toEqual(["전북대종점", "평화동종점"]);
+    for (const r of list) expect(r.route.id).toBe(r.routeId.replace(/^JUB/, ""));
+  });
+
+  it("도착 목록을 하나도 못 받으면 빈 도착 정보로 꾸미지 않고 실패로 알린다", async () => {
+    getSttnAcctoArvlPrearngeInfoList.mockRejectedValue(new Error("offline"));
+    fetchBisArrivals.mockResolvedValue(null);
+    await expect(fetchRoutesForStation("JUB305100650")).rejects.toThrow();
+  });
 });

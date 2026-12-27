@@ -1,4 +1,4 @@
-import { Loader2, AlertTriangle, Inbox, Radio, Clock3, ArrowLeft } from "lucide-react";
+import { AlertTriangle, Inbox, Radio, Clock3, ArrowLeft, MapPin, RefreshCw } from "lucide-react";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Switch } from "@astryxdesign/core/Switch";
 import {
@@ -26,7 +26,14 @@ export function LoadingSkeleton({ className = "" }: { className?: string }) {
   return <Skeleton radius={2} className={className} />;
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({
+  onRetry,
+  title = "정보를 불러오지 못했어요",
+}: {
+  onRetry: () => void;
+  /** 무엇을 불러오지 못했는지. */
+  title?: string;
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
       <div className="w-14 h-14 rounded-full bg-canvas flex items-center justify-center mb-4">
@@ -35,13 +42,14 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
       {/* 글자 크기는 5장 토큰(제목 Body-strong, 안내 Body). 4단계에서 기본
           크기·text-sm을 토큰으로 바꿨다. 버튼은 다른 화면 버튼과 같은 full
           모서리, 높이 44px. */}
-      <p className="text-body-strong text-ink mb-0">정보를 불러오지 못했어요</p>
-      <p className="text-body text-muted mb-4">잠시 후 다시 시도해 주세요</p>
+      <p className="text-body-strong text-ink mb-0">{title}</p>
+      <p className="text-body text-muted mb-4">인터넷 연결을 확인하고 다시 시도해 주세요</p>
       <button
         onClick={onRetry}
-        className="press h-11 px-4 bg-ink text-white rounded-full text-body active:bg-ink/90 flex items-center gap-2"
+        /* 글자는 surface다. 다크 모드에서 ink가 밝은 회색이라 흰 글자가 보이지 않았다. */
+        className="press h-11 px-4 bg-ink text-surface rounded-full text-body active:bg-ink/90 flex items-center gap-2"
       >
-        <Loader2 className="w-4 h-4" aria-hidden="true" />
+        <RefreshCw className="w-4 h-4" aria-hidden="true" />
         다시 시도
       </button>
     </div>
@@ -146,6 +154,54 @@ export function ReliabilityTag({
   const kind = reliabilityChipKind(reliability);
   if (!kind) return null;
   return <ReliabilityChip kind={kind} onHero={onHero} />;
+}
+
+/**
+ * 노선 번호 배지. 홈, 버스 검색, 정류장, 길찾기, 알림, 마이가 함께 쓴다.
+ *
+ * 예전에는 화면마다 진한 파랑(본선)·초록(분선) 면을 따로 그렸다. 목록마다 진한
+ * 파랑이 되풀이돼 정작 곧 오는 버스가 눈에 띄지 않았고, 본선과 분선은 색으로만
+ * 구분됐다. 바탕을 연한 색으로 낮추고, 분선이면 번호 아래에 "분선"을 적는다.
+ *
+ * 번호는 자르지 않는다. 네 자리 번호까지 같은 폭(3.5rem)이고, 더 길면 배지가
+ * 옆으로 늘어난다(예전 홈 배지는 1002번이 "1…"로 잘렸다).
+ */
+export function RouteBadge({
+  number,
+  isMain,
+  size = "md",
+}: {
+  number: string;
+  isMain: boolean;
+  /** md 높이 36px(목록 행), lg 높이 56px(정류장 도착 카드) */
+  size?: "md" | "lg";
+}) {
+  return (
+    <span
+      className={`min-w-14 px-2 rounded-tile flex flex-col items-center justify-center shrink-0 text-ink ${
+        size === "lg" ? "h-14" : "h-9"
+      } ${isMain ? "bg-route-main-soft" : "bg-route-branch-soft"}`}
+    >
+      <span className="text-body-strong font-bold leading-tight tabular-nums whitespace-nowrap">
+        {number}
+      </span>
+      {isMain ? (
+        <span className="sr-only">본선</span>
+      ) : (
+        <span className="text-micro leading-none">분선</span>
+      )}
+    </span>
+  );
+}
+
+/** 정류장 배지. RouteBadge와 같은 크기라 한 목록에 섞여도 이름이 같은 자리에서 시작한다. */
+export function StationBadge() {
+  return (
+    <span className="min-w-14 h-9 rounded-tile bg-canvas flex items-center justify-center shrink-0">
+      <MapPin className="w-5 h-5 text-muted" aria-hidden="true" />
+      <span className="sr-only">정류장</span>
+    </span>
+  );
 }
 
 /**

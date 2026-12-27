@@ -3,7 +3,6 @@ import type {
   CardInfo,
   AlertSetting,
   AlertRecord,
-  Favorite,
 } from "@/types";
 
 // 노선/정류장/도착정보 Mock 데이터(NEAREST_STATIONS, ARRIVALS, BUS_ROUTES,
@@ -52,12 +51,6 @@ export const ALERT_RECORDS: AlertRecord[] = [
   { id: "ar1", title: "하차 알림", body: "100번 버스가 시청 정류장에 3분 후 도착합니다.", time: "오늘 08:09", read: false, type: "dropoff" },
   { id: "ar2", title: "도착 알림", body: "119번 버스가 곧 도착합니다. 정류장으로 이동해 주세요.", time: "어제 18:42", read: true, type: "arrival" },
   { id: "ar3", title: "시스템", body: "버스카드 잔액이 10,000원 이하입니다. 충전해 주세요.", time: "어제 09:15", read: true, type: "system" },
-];
-
-export const FAVORITES: Favorite[] = [
-  { id: "f1", type: "station", name: "전주역앞", label: "집", refId: "s1" },
-  { id: "f2", type: "station", name: "시청", label: "회사", refId: "s8" },
-  { id: "f3", type: "route", name: "100번", label: "출근", refId: "r1" },
 ];
 
 export function delay<T>(value: T, ms = 400): Promise<T> {

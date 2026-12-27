@@ -4,7 +4,6 @@ import {
   ChevronRight,
   MoreHorizontal,
   MapPin,
-  Star,
   Pencil,
   Trash2,
   Bell,
@@ -26,8 +25,12 @@ import { useApp } from "@/store/appContext";
 import { useAsync } from "@/hooks/useAsync";
 import { fetchAllRoutes } from "@/services/routeService";
 import type { Route } from "@/types/route";
+import type { CommuteSlot } from "@/lib/commute";
+import { favoriteRouteNumber, favoriteSubtitle, favoriteTitle } from "@/lib/favoriteDisplay";
+import { isMainRoute } from "@/lib/routeCategory";
+import { removeFavoriteWithUndo } from "@/store/removeFavorite";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { Toggle, TAB_TITLE_CLASS } from "@/components/ui";
+import { RouteBadge, StationBadge, Toggle, TAB_TITLE_CLASS } from "@/components/ui";
 import { AppHeader } from "@/components/AppHeader";
 import { Overlay } from "@/components/Overlay";
 import { showToast } from "@/lib/toastStore";
@@ -58,20 +61,19 @@ const AddShortcutSheet = lazy(() =>
 /* 설정 읽기·붙이기는 lib/appSettings로 옮겼다. 앱을 열 때(main.tsx)도 같은
    함수로 붙여, 마이 화면에 들어가지 않아도 큰 글씨·색약 모드가 적용된다. */
 
-/** 노선 즐겨찾기의 기점 → 종점. 알 수 없으면 null을 돌려 부르는 쪽이 종류를 쓴다. */
-function favoriteDirection(fav: Favorite, routes: Route[] | null | undefined): string | null {
-  if (!routes) return null;
+/** 즐겨찾기가 가리키는 노선. 정류장 즐겨찾기거나 노선 목록을 아직 못 받았으면 undefined. */
+function favoriteRoute(fav: Favorite, routes: Route[] | null | undefined): Route | undefined {
   const routeId = fav.type === "route" ? fav.refId : fav.appRouteId;
-  if (!routeId) return null;
-  const route = routes.find((r) => r.id === routeId);
-  if (!route) return null;
-  return `${route.start || "기점"} → ${route.end || "종점"}`;
+  return routeId ? routes?.find((r) => r.id === routeId) : undefined;
 }
 
 export function MyScreen() {
   const { state, dispatch } = useApp();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editLabel, setEditLabel] = useState("");
+  const [editName, setEditName] = useState("");
+  /* 시트가 내려가는 동안에도 내용이 남아 있게, 고른 항목과 열림을 따로 둔다. */
+  const [menuFavorite, setMenuFavorite] = useState<Favorite | null>(null);
+  const [favoriteMenuOpen, setFavoriteMenuOpen] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [helpOpen, setHelpOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -136,32 +138,34 @@ export function MyScreen() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
-  const startEdit = (id: string, label: string) => {
-    setEditingId(id);
-    setEditLabel(label);
+  const startEdit = (fav: Favorite) => {
+    setEditingId(fav.id);
+    setEditName(favoriteTitle(fav));
   };
 
+  /* 비워서 저장하면 붙인 이름이 지워지고 원래 정류장·노선 이름으로 돌아간다
+     (withNickname). 예전에는 이름을 한 번 붙이면 되돌릴 방법이 없었다. */
   const saveEdit = () => {
-    if (!editingId) return;
-
-    /* 빈 이름으로 저장하면 목록에 "· 정류장"처럼 앞이 비어 보이고 되돌릴
-       방법도 없다. 비었으면 저장하지 않고 편집 상태를 유지해 이어서 입력하게 둔다. */
-    const label = editLabel.trim();
-    if (!label) {
-      showToast("이름을 입력해 주세요");
-      return;
-    }
-
-    dispatch({ type: "RENAME_FAVORITE", id: editingId, label });
-    showToast("이름을 변경했어요");
+    const fav = state.favorites.find((f) => f.id === editingId);
     setEditingId(null);
+    // 고치지 않고 저장하면 바뀐 것이 없으니 알리지 않는다.
+    if (!fav || editName.trim() === favoriteTitle(fav)) return;
+    dispatch({ type: "RENAME_FAVORITE", id: fav.id, nickname: editName });
+    showToast(editName.trim() ? "이름을 바꿨어요" : "원래 이름으로 되돌렸어요", "success");
+  };
+
+  const toggleCommute = (fav: Favorite, slot: CommuteSlot) => {
+    const on = fav.commute !== slot;
+    dispatch({ type: "SET_FAVORITE_COMMUTE", id: fav.id, slot: on ? slot : null });
+    const name = slot === "morning" ? "출근" : "퇴근";
+    showToast(on ? `${name} 정류장으로 정했어요` : `${name} 지정을 풀었어요`, "success");
   };
 
   const handleNotification = async () => {
     const ok = await requestNotificationPermission();
     setNotifPermission(ok ? "granted" : await currentNotificationPermission());
-    if (ok) showToast("알림 권한이 허용되었어요");
-    else showToast(`알림 권한이 필요해요. ${permissionHelpWhere()}`);
+    if (ok) showToast("알림 권한이 허용되었어요", "success");
+    else showToast(`알림 권한이 필요해요. ${permissionHelpWhere()}`, "error");
   };
 
   const notifPermissionLabel =
@@ -175,11 +179,11 @@ export function MyScreen() {
     setLogoutConfirmOpen(false);
     const { error } = await supabase.auth.signOut();
     if (error) {
-      showToast("로그아웃에 실패했어요");
+      showToast("로그아웃에 실패했어요", "error");
       return;
     }
     setHasSession(false);
-    showToast("로그아웃되었어요");
+    showToast("로그아웃되었어요", "success");
   };
 
   return (
@@ -240,7 +244,7 @@ export function MyScreen() {
               뒀다 — 같은 무게면 위계가 사라진다는 이유였다. 제목을 카드 밖으로
               빼면 항목과 섞이지 않아 6장 섹션 제목 크기를 그대로 쓸 수 있다. */}
           <h2 className="text-body-strong text-ink">즐겨찾기 관리</h2>
-          <p className="text-caption text-muted mt-0 mb-2">항목을 눌러 이름을 바꿀 수 있어요</p>
+          <p className="text-caption text-muted mt-0 mb-2">누르면 이름을 바꿀 수 있어요</p>
           {/* 카드 안에서 행마다 둥근 상자를 그리고 사이를 띄우면 항목이 따로
               떠 있는 것처럼 보인다. 한 판 안에서 구분선으로만 나눈다
               (홈 화면의 즐겨찾기와 같은 문법). */}
@@ -249,142 +253,24 @@ export function MyScreen() {
               <p className="text-body text-muted text-center py-6">즐겨찾기가 없어요</p>
             ) : (
               <div className="divide-y divide-line">
-              {state.favorites.map((fav) => (
-                  <div
+                {state.favorites.map((fav) => (
+                  <FavoriteRow
                     key={fav.id}
-                    className="min-h-16 flex items-center gap-4 px-4 py-2 select-none touch-manipulation"
-                  >
-                    {/* 7-8과 같은 36px 아이콘 타일(brand-soft + brand 18px).
-                        예전 회색 타일은 흰 판 위에서 거의 보이지 않았다. */}
-                    <div className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
-                      <Star className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
-                    </div>
-                    {editingId === fav.id ? (
-                      /* form으로 감싸면 휴대폰 키보드의 확인키가 그대로 저장이
-                         된다. 예전에는 작은 체크 아이콘을 정확히 눌러야만 저장됐고,
-                         키보드 확인키를 누르거나 바깥을 탭하거나 다른 탭에 갔다
-                         오면 입력한 이름이 아무 말 없이 사라졌다. */
-                      <form
-                        /* min-w-0이 없으면 flex 항목은 내용보다 작아지지 못한다.
-                           입력칸 기본 너비 때문에 폼이 카드 밖으로 삐져나가
-                           저장 버튼이 화면 밖에서 잘렸다(실측: 폼 403px, 카드 358px). */
-                        className="flex-1 min-w-0 flex items-center gap-2"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          saveEdit();
-                        }}
-                      >
-                        <input
-                          value={editLabel}
-                          onChange={(e) => setEditLabel(e.target.value)}
-                          autoFocus
-                          aria-label="즐겨찾기 이름"
-                          placeholder="이름"
-                          enterKeyHint="done"
-                          className="min-w-0 flex-1 px-2 py-2 bg-canvas rounded-tile text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
-                        />
-                        {/* 아이콘만 있으면 어느 쪽이 저장인지 알 수 없다. 글자를 쓴다.
-                            두 버튼은 높이 32px 알약 + 위아래 6px로 누르는 영역 44px. */}
-                        <button
-                          type="submit"
-                          className="press relative select-none touch-manipulation shrink-0 h-8 px-4 rounded-full bg-brand-fill text-white text-caption font-semibold active:bg-brand-fill-deep before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
-                        >
-                          저장
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="press relative select-none touch-manipulation shrink-0 h-8 px-2 rounded-full text-caption text-ink active:bg-canvas before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5"
-                        >
-                          취소
-                        </button>
-                      </form>
-                    ) : (
-                      <>
-                        <div className="flex-1 min-w-0">
-                          {/* 이름은 두 줄까지 보인다. 오른쪽 버튼 셋(각 44px)이 자리를
-                              차지해서, 큰 글씨 375px에서는 한 줄 말줄임이면
-                              "104번 전북…"처럼 정류장 이름이 거의 다 잘렸다(5단계).
-                              이 행은 높이를 고정하지 않아 두 줄이 돼도 흔들릴 값이 없다. */}
-                          <p className="text-body-strong text-ink line-clamp-2 break-keep">
-                            {fav.name}
-                          </p>
-                          {/* 같은 번호의 반대 방향을 둘 다 즐겨찾기하면 여기가
-                              "10 · 노선"으로 똑같이 찍혀 구분이 안 됐다.
-                              방향을 알 수 있으면 종류 대신 방향을 보여준다. */}
-                          <p className="text-caption text-muted truncate">
-                            {fav.label} ·{" "}
-                            {favoriteDirection(fav, routes) ??
-                              (fav.type === "station"
-                                ? "정류장"
-                                : fav.type === "stop_route"
-                                ? "정류장 도착정보"
-                                : "노선")}
-                          </p>
-                          {/* 출근·퇴근 지정(6단계). 시간대 기능을 켠 때, 남은 분이 있는
-                              정류장+노선에만 보인다. 한 시간대에는 하나만 지정된다. */}
-                          {settings.commuteSwitch && fav.type === "stop_route" && (
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              {(["morning", "evening"] as const).map((slot) => (
-                                <CommutePill
-                                  key={slot}
-                                  slot={slot}
-                                  selected={fav.commute === slot}
-                                  onToggle={() => {
-                                    const on = fav.commute !== slot;
-                                    dispatch({
-                                      type: "SET_FAVORITE_COMMUTE",
-                                      id: fav.id,
-                                      slot: on ? slot : null,
-                                    });
-                                    const name = slot === "morning" ? "출근" : "퇴근";
-                                    showToast(on ? `${name} 정류장으로 정했어요` : `${name} 지정을 풀었어요`);
-                                  }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2 -mr-2">
-                          {/* 세 버튼은 아이콘 16px + 안쪽 8px = 32px이고, ::before로
-                              사방 6px씩 넓혀 누르는 영역 44px. 사이는 8px로 묶어
-                              큰 글씨에서 이름 자리가 좁아지지 않게 한다. 동작 아이콘이라
-                              faint(비활성 표시)가 아니라 muted다. */}
-                          {/* 바로가기는 Safari의 "홈 화면에 추가"로 만드는 웹 전용 기능이라
-                              휴대폰 앱(Capacitor)에서는 할 수 없어 버튼을 숨긴다. */}
-                          {!Capacitor.isNativePlatform() && (
-                            <button
-                              onClick={() => {
-                                setShortcutFavorite(fav);
-                                setShortcutOpen(true);
-                              }}
-                              className="press relative p-2 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-1.5"
-                              aria-label="홈 화면 바로가기 추가"
-                            >
-                              <Smartphone className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => startEdit(fav.id, fav.label)}
-                            aria-label="이름 바꾸기"
-                            className="press relative p-2 text-muted active:text-brand active:bg-brand-soft rounded-full before:content-[''] before:absolute before:-inset-1.5"
-                          >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              dispatch({ type: "REMOVE_FAVORITE", id: fav.id });
-                              showToast("삭제했어요");
-                            }}
-                            aria-label="즐겨찾기 삭제"
-                            className="press relative p-2 text-muted active:text-danger active:bg-canvas rounded-full before:content-[''] before:absolute before:-inset-1.5"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                    fav={fav}
+                    route={favoriteRoute(fav, routes)}
+                    editing={editingId === fav.id}
+                    editName={editName}
+                    onEditName={setEditName}
+                    onStartEdit={() => startEdit(fav)}
+                    onSaveEdit={saveEdit}
+                    onCancelEdit={() => setEditingId(null)}
+                    onMore={() => {
+                      setMenuFavorite(fav);
+                      setFavoriteMenuOpen(true);
+                    }}
+                    commuteOn={settings.commuteSwitch}
+                    onToggleCommute={(slot) => toggleCommute(fav, slot)}
+                  />
                 ))}
               </div>
             )}
@@ -404,6 +290,70 @@ export function MyScreen() {
           />
         </Suspense>
       )}
+
+      <Overlay
+        open={favoriteMenuOpen}
+        variant="sheet"
+        onDismiss={() => setFavoriteMenuOpen(false)}
+        panelClass="bg-surface rounded-t-hero sm:rounded-hero w-full max-w-md pt-6 pb-4 shadow-sheet"
+      >
+        {menuFavorite && (
+          <>
+            <div className="px-4 pb-2">
+              <h2 className="text-title text-ink line-clamp-2 break-keep">
+                {favoriteTitle(menuFavorite)}
+              </h2>
+              <p className="text-caption text-muted truncate">
+                {[
+                  menuFavorite.type !== "station" && `${favoriteRouteNumber(menuFavorite)}번`,
+                  favoriteSubtitle(menuFavorite, favoriteRoute(menuFavorite, routes)),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <FavoriteAction
+              icon={Pencil}
+              label="이름 바꾸기"
+              onClick={() => {
+                setFavoriteMenuOpen(false);
+                startEdit(menuFavorite);
+              }}
+            />
+            {/* 바로가기는 Safari의 "홈 화면에 추가"로 만드는 웹 전용 기능이라
+                휴대폰 앱(Capacitor)에서는 할 수 없어 숨긴다. */}
+            {!Capacitor.isNativePlatform() && (
+              <FavoriteAction
+                icon={Smartphone}
+                label="홈 화면에 바로가기 만들기"
+                onClick={() => {
+                  setFavoriteMenuOpen(false);
+                  setShortcutFavorite(menuFavorite);
+                  setShortcutOpen(true);
+                }}
+              />
+            )}
+            <FavoriteAction
+              icon={Trash2}
+              label="즐겨찾기에서 지우기"
+              danger
+              onClick={() => {
+                setFavoriteMenuOpen(false);
+                removeFavoriteWithUndo(dispatch, state.favorites, menuFavorite);
+              }}
+            />
+            <div className="px-4 pt-2">
+              <button
+                type="button"
+                onClick={() => setFavoriteMenuOpen(false)}
+                className="press select-none touch-manipulation w-full h-12 bg-canvas text-ink rounded-full text-body active:bg-line"
+              >
+                닫기
+              </button>
+            </div>
+          </>
+        )}
+      </Overlay>
 
       {/* 로그아웃 확인과 도움말은 설정 서랍(z-50) 안에서 연다. 예전에는 둘 다
           서랍과 같은 z-50이고 서랍보다 먼저 그려져서, 열려도 서랍 뒤에 깔려
@@ -504,7 +454,7 @@ export function MyScreen() {
           checked={settings.commuteSwitch}
           onChange={(v) => {
             updateSetting("commuteSwitch", v);
-            showToast(v ? "시간대별 내 정류장을 켰어요" : "시간대별 내 정류장을 껐어요");
+            showToast(v ? "시간대별 내 정류장을 켰어요" : "시간대별 내 정류장을 껐어요", "success");
           }}
         />
         {settings.commuteSwitch && (
@@ -540,6 +490,7 @@ export function MyScreen() {
                 : mode === "system"
                   ? "기기 설정에 맞춰요"
                   : "다크 모드를 껐어요",
+              "success",
             );
           }}
         />
@@ -562,7 +513,7 @@ export function MyScreen() {
               stopSpeaking();
             }
             updateSetting("voiceGuide", v);
-            showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요");
+            showToast(v ? "음성 안내를 켰어요" : "음성 안내를 껐어요", "success");
           }}
         />
         {settings.voiceGuide && (
@@ -584,7 +535,7 @@ export function MyScreen() {
               checked={settings.largeText}
               onChange={(v) => {
                 updateSetting("largeText", v);
-                showToast(v ? "큰 글씨를 켰어요" : "큰 글씨를 껐어요");
+                showToast(v ? "큰 글씨를 켰어요" : "큰 글씨를 껐어요", "success");
               }}
             />
             <SettingToggle
@@ -593,7 +544,7 @@ export function MyScreen() {
               checked={settings.colorBlind}
               onChange={(v) => {
                 updateSetting("colorBlind", v);
-                showToast(v ? "색약 모드를 켰어요" : "색약 모드를 껐어요");
+                showToast(v ? "색약 모드를 켰어요" : "색약 모드를 껐어요", "success");
               }}
             />
             <SettingRow
@@ -635,7 +586,7 @@ function ThemeModeRow({ value, onChange }: { value: ThemeMode; onChange: (mode: 
         <Moon className="w-4.5 h-4.5 shrink-0 text-muted" aria-hidden="true" />
         다크 모드
       </span>
-      {/* Astryx SegmentedControl. 세 칸이 같은 폭이고 선택 칸이 미끄러지듯 옮겨 간다. 방향키 이동과
+      {/* Astryx SegmentedControl. 칸 폭은 글자만큼이고(같은 폭으로 나누면 "기기 설정"이 잘린다) 선택 칸이 미끄러지듯 옮겨 간다. 방향키 이동과
           "선택됨" 읽기는 컴포넌트가 맡는다. 예전 알약 모양의 체크 아이콘은 선택 칸 배경 차이로 대신한다. */}
       <div className="mt-2">
         <SegmentedControl
@@ -645,7 +596,13 @@ function ThemeModeRow({ value, onChange }: { value: ThemeMode; onChange: (mode: 
           onChange={(v) => onChange(sanitizeThemeMode(v))}
         >
           {options.map(({ mode, label }) => (
-            <SegmentedControlItem key={mode} value={mode} label={label} />
+            <SegmentedControlItem
+              key={mode}
+              value={mode}
+              label={label}
+              /* 기본 높이가 약 24px이라 누르기 어려웠다. */
+              className="min-h-11"
+            />
           ))}
         </SegmentedControl>
       </div>
@@ -658,6 +615,168 @@ function ThemeModeRow({ value, onChange }: { value: ThemeMode; onChange: (mode: 
         <p className="mt-2 text-caption text-muted">기기의 화면 모드를 그대로 따라요.</p>
       )}
     </div>
+  );
+}
+
+/**
+ * "즐겨찾기 관리"의 한 줄.
+ *
+ * 왼쪽은 홈과 같은 노선 번호 배지·정류장 핀이다. 예전에는 줄마다 똑같은 별이라 노선과
+ * 정류장을 가릴 수 없었다. 글자 자리 전체가 이름 바꾸기 버튼이고, 나머지 동작은 "더보기"
+ * 하나로 모았다. 예전에는 버튼 셋이 늘어서서 이름 자리가 100px 남짓이었고, 안내 문구와
+ * 달리 줄을 눌러도 아무 일이 없었다.
+ */
+function FavoriteRow({
+  fav,
+  route,
+  editing,
+  editName,
+  onEditName,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onMore,
+  commuteOn,
+  onToggleCommute,
+}: {
+  fav: Favorite;
+  route: Route | undefined;
+  editing: boolean;
+  editName: string;
+  onEditName: (name: string) => void;
+  onStartEdit: () => void;
+  onSaveEdit: () => void;
+  onCancelEdit: () => void;
+  onMore: () => void;
+  commuteOn: boolean;
+  onToggleCommute: (slot: CommuteSlot) => void;
+}) {
+  const title = favoriteTitle(fav, route?.number);
+  const badge =
+    fav.type === "station" ? (
+      <StationBadge />
+    ) : (
+      <RouteBadge
+        number={route?.number || favoriteRouteNumber(fav)}
+        isMain={route ? isMainRoute(route.name) : true}
+      />
+    );
+
+  if (editing) {
+    return (
+      /* form으로 감싸면 휴대폰 키보드의 확인키가 그대로 저장이 된다. 배지는 남겨 어느
+         즐겨찾기를 고치는지 보이게 하고, 버튼은 아랫줄로 내려 입력칸을 넓힌다. */
+      <form
+        className="px-4 py-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSaveEdit();
+        }}
+      >
+        <div className="flex items-center gap-4">
+          {badge}
+          {/* min-w-0이 없으면 입력칸 기본 너비 때문에 줄이 카드 밖으로 삐져나간다. */}
+          <input
+            value={editName}
+            onChange={(e) => onEditName(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            autoFocus
+            aria-label="즐겨찾기 이름"
+            placeholder={favoriteTitle({ ...fav, nickname: undefined }, route?.number)}
+            enterKeyHint="done"
+            className="min-w-0 flex-1 h-11 px-4 bg-canvas rounded-tile text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand"
+          />
+        </div>
+        <div className="mt-2 flex items-center justify-end gap-2">
+          <p className="flex-1 min-w-0 text-caption text-muted break-keep">
+            비우면 원래 이름으로 돌아가요
+          </p>
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="press select-none touch-manipulation shrink-0 h-11 px-4 rounded-full text-body text-ink active:bg-canvas"
+          >
+            취소
+          </button>
+          <button
+            type="submit"
+            className="press select-none touch-manipulation shrink-0 h-11 px-4 rounded-full bg-brand-fill text-white text-body font-semibold active:bg-brand-fill-deep"
+          >
+            저장
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center pr-2">
+        <button
+          type="button"
+          onClick={onStartEdit}
+          className="flex-1 min-w-0 min-h-16 pl-4 pr-2 py-2 flex items-center gap-4 text-left select-none touch-manipulation press-row active:bg-canvas"
+        >
+          {badge}
+          <span className="flex-1 min-w-0">
+            <span className="block text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+              {title}
+            </span>
+            {/* 노선 목록이 늦게 와도 줄 높이는 그대로 둔다. */}
+            <span className="block h-4.5 text-caption text-muted truncate">
+              {favoriteSubtitle(fav, route)}
+            </span>
+          </span>
+          <span className="sr-only">이름 바꾸기</span>
+        </button>
+        <button
+          type="button"
+          onClick={onMore}
+          aria-label={`${title} 더보기`}
+          className="press shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-muted select-none touch-manipulation active:bg-canvas"
+        >
+          <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
+      {/* 출근·퇴근 지정(6단계). 시간대 기능을 켠 때, 남은 분이 있는 정류장+노선에만
+          보인다. 한 시간대에는 하나만 지정된다. 이름과 같은 자리(배지 56 + 틈 16)에서 시작한다. */}
+      {commuteOn && fav.type === "stop_route" && (
+        <div className="pl-[5.5rem] pr-4 pb-4 flex flex-wrap items-center gap-2">
+          {(["morning", "evening"] as const).map((slot) => (
+            <CommutePill
+              key={slot}
+              slot={slot}
+              selected={fav.commute === slot}
+              onToggle={() => onToggleCommute(slot)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "더보기" 시트의 한 줄. */
+function FavoriteAction({
+  icon: Icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full min-h-14 px-4 flex items-center gap-4 text-left text-body text-ink select-none touch-manipulation press-row active:bg-canvas"
+    >
+      <Icon className={`w-5 h-5 shrink-0 ${danger ? "text-danger" : "text-muted"}`} />
+      {label}
+    </button>
   );
 }
 

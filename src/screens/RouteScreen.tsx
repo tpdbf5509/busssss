@@ -10,6 +10,7 @@ import {
   LocateFixed,
   Loader2,
   AlertTriangle,
+  ChevronDown,
 } from "lucide-react";
 import { useApp } from "@/store/appContext";
 import { searchStations } from "@/services/stationService";
@@ -23,12 +24,20 @@ import {
   findDirectRoutes,
   MAX_LIVE_ARRIVALS,
   type DirectRouteResult,
+  type LiveArrival,
 } from "@/services/directRouteService";
-import type { ArrivalInfo } from "@/services/arrivalService";
-import { formatArrivalText } from "@/lib/formatArrival";
+import { useNextStopNames } from "@/hooks/useNextStopNames";
+import { heroArrivalView } from "@/lib/heroArrival";
+import type { ReliabilityState } from "@/lib/reliability";
+import { headsignLabel } from "@/lib/routeLabel";
+import {
+  destinationGroup,
+  POPULAR_DESTINATIONS,
+  type PopularDestination,
+} from "@/lib/popularDestinations";
 import { isArrivalStale } from "@/lib/arrivalFreshness";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
-import { getRouteCategory } from "@/lib/routeCategory";
+import { isMainRoute } from "@/lib/routeCategory";
 import {
   groupLabel,
   groupStationsByName,
@@ -44,7 +53,13 @@ import {
   POOR_ACCURACY_M,
 } from "@/lib/geolocation";
 import { showToast } from "@/lib/toastStore";
-import { EmptyState, ErrorState, LoadingSkeleton, TAB_TITLE_CLASS } from "@/components/ui";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingSkeleton,
+  RouteBadge,
+  TAB_TITLE_CLASS,
+} from "@/components/ui";
 
 type Field = "from" | "to";
 type LoadStatus = "idle" | "loading" | "success" | "error";
@@ -56,15 +71,6 @@ type RouteStep = {
   detail: string;
   icon: StepIconKind;
 };
-
-const POPULAR_DESTINATIONS = [
-  "전주한옥마을",
-  "전북대학교",
-  "전주역",
-  "고속버스터미널",
-  "전주월드컵경기장",
-  "덕진공원",
-];
 
 const MAX_FAVORITE_CHIPS = 6;
 
@@ -98,7 +104,7 @@ function buildSteps(result: DirectRouteResult, walk: string): RouteStep[] {
   const { route, boardStation, alightStation, stopCount } = result;
   const boardDetail = [
     walk,
-    boardStation.arsId ? `정류장 번호 ${boardStation.arsId}` : "",
+    boardStation.arsId ? `정류장번호 ${boardStation.arsId}` : "",
     route.end ? `${route.end} 방면` : "",
   ]
     .filter(Boolean)
@@ -122,7 +128,7 @@ function buildSteps(result: DirectRouteResult, walk: string): RouteStep[] {
     },
     {
       title: `${alightStation.name}에서 하차`,
-      detail: alightStation.arsId ? `정류장 번호 ${alightStation.arsId}` : "",
+      detail: alightStation.arsId ? `정류장번호 ${alightStation.arsId}` : "",
       icon: "pin",
     },
   ];
@@ -139,14 +145,72 @@ function walkDistanceLabel(origin: LatLng | undefined, result: DirectRouteResult
   return text ? `현재 위치에서 직선 약 ${text}` : "";
 }
 
-/** 승차 정류장 도착 정보를 한 줄 글로. 시간을 못 믿는 값도 정거장 수는 보여 준다. */
-function liveArrivalLabel(info: ArrivalInfo | null): string {
-  if (!info) return "도착 정보 없음";
-  if (info.minutes == null && info.atOrigin) return "출발 전";
-  return formatArrivalText(info.minutes, info.stopsAway);
+/* 길찾기는 값을 이어서 지켜보지 않아 지연을 판정하지 않는다. 상태만 가린다. */
+const NO_RELIABILITY: ReliabilityState = { source: "realtime", delayed: false };
+
+/**
+ * 결과 줄 오른쪽의 도착 칸. 홈 "다른 즐겨찾기" 행과 같은 두 줄(시간 / 정거장)이고
+ * 상태 판단도 같은 함수(heroArrivalView)를 쓴다. 어느 상태든 높이가 같다.
+ */
+function LiveArrivalCell({ arrival }: { arrival: LiveArrival | undefined }) {
+  if (arrival === undefined) {
+    return (
+      <span role="status" className="block">
+        <span className="sr-only">도착 정보 확인 중</span>
+        <span className="h-6 flex items-center justify-end">
+          <LoadingSkeleton className="h-4 w-12" />
+        </span>
+        <span className="h-4.5 flex items-center justify-end">
+          <LoadingSkeleton className="h-3 w-10" />
+        </span>
+      </span>
+    );
+  }
+  const failed = arrival === "failed";
+  const { state, minutes, stopsAway } = heroArrivalView(
+    failed ? null : arrival,
+    failed ? "error" : arrival ? "success" : "empty",
+    NO_RELIABILITY,
+  );
+  const stops = stopsAway == null ? null : Math.round(stopsAway);
+  const soon = state === "arriving" || (minutes != null && minutes <= 3);
+
+  const [top, bottom] =
+    state === "normal"
+      ? [`${minutes}분`, stops ? `${stops}정거장 전` : ""]
+      : state === "arriving"
+        ? ["곧 도착", stops ? `${stops}정거장 전` : ""]
+        : state === "stopsOnly"
+          ? [`${stops}정거장`, "시간 확인 중"]
+          : state === "atOrigin"
+            ? ["출발 전", "기점 대기"]
+            : [state === "error" ? "연결 실패" : "버스 없음", ""];
+
+  // 알려 줄 시간이 없으면 한 줄이다. 두 줄일 때와 같은 높이 가운데에 둔다.
+  if (state === "error" || state === "empty") {
+    return (
+      <span className="h-[2.625rem] flex items-center justify-end text-caption text-muted whitespace-nowrap">
+        {top}
+      </span>
+    );
+  }
+
+  return (
+    <>
+      <span
+        className={`h-6 flex items-center justify-end whitespace-nowrap tabular-nums text-body-strong ${
+          soon ? "text-brand" : "text-ink"
+        }`}
+      >
+        {top}
+      </span>
+      <span className="h-4.5 flex items-center justify-end text-caption text-muted tabular-nums whitespace-nowrap">
+        {bottom}
+      </span>
+    </>
+  );
 }
 
-/** 묶음의 정류장 번호를 "12345 · 12346" 꼴로. 번호가 없으면 정류장 수로 대신한다. */
 // 지도는 "근처 정류장"을 찾은 뒤에만 쓰므로 그때 처음 불러온다(첫 화면 번들에
 // 넣지 않는다). 받기에 실패해도 화면 전체가 깨지지 않고 아래 목록만 남게 한다.
 // 실패 원인은 작은 글씨로 함께 보여 준다. 폰에서는 개발자 도구를 못 열어서, 화면
@@ -172,11 +236,13 @@ const NearbyMap = lazy(() =>
   })),
 );
 
-function groupCaption(group: StationGroup): string {
-  const ars = group.stations.map((s) => s.arsId).filter(Boolean);
-  if (ars.length === 0) return group.single ? "정류장 번호 없음" : `정류장 ${group.stations.length}곳`;
-  const shown = ars.slice(0, 3).join(" · ");
-  return ars.length > 3 ? `정류장 번호 ${shown} 외 ${ars.length - 3}곳` : `정류장 번호 ${shown}`;
+/** 검색 목록의 둘째 줄: "30602 · 다음 ○○". 버스 탭 정류장 검색과 같은 꼴이다. */
+function suggestionCaption(group: StationGroup, nextStops: ReadonlyMap<string, string>): string {
+  const station = group.stations[0];
+  const next = station ? nextStops.get(station.id) : undefined;
+  return (
+    [station?.arsId, next && `다음 ${next}`].filter(Boolean).join(" · ") || "정류장번호 없음"
+  );
 }
 
 export function RouteScreen() {
@@ -196,10 +262,11 @@ export function RouteScreen() {
   const [results, setResults] = useState<DirectRouteResult[]>([]);
   const [resultStatus, setResultStatus] = useState<LoadStatus>("idle");
   const [resultRetry, setResultRetry] = useState(0);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // 키가 없으면 아직 부르는 중이거나 부르지 않은 줄이다. 값이 null이면 불렀지만
-  // 정보가 없는 줄이다.
-  const [arrivals, setArrivals] = useState<Record<string, ArrivalInfo | null>>({});
+  /** 단계를 펼친 결과. 처음에는 모두 접혀 있다. */
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  // 키가 없으면 아직 부르는 중이거나 부르지 않은 줄이다. null은 오는 버스가 없음,
+  // "failed"는 연결하지 못해 모르는 줄이다.
+  const [arrivals, setArrivals] = useState<Record<string, LiveArrival>>({});
 
   const activeText = active === "from" ? fromText : toText;
   const activeGroup = active === "from" ? fromGroup : toGroup;
@@ -240,7 +307,7 @@ export function RouteScreen() {
   // 따로 갱신한다.
   useEffect(() => {
     setArrivals({});
-    setSelectedKey(null);
+    setExpandedKey(null);
     if (!fromGroup || !toGroup || sameStop) {
       setResults([]);
       setResultStatus("idle");
@@ -254,7 +321,6 @@ export function RouteScreen() {
         if (cancelled) return;
         setResults(list);
         setResultStatus("success");
-        if (list.length > 0) setSelectedKey(directRouteKey(list[0]));
       })
       .catch(() => {
         if (cancelled) return;
@@ -280,6 +346,16 @@ export function RouteScreen() {
       setArrivals((prev) => ({ ...prev, [key]: info }));
     });
   });
+
+  // 출발 묶음에 정류장이 여럿이면 노선마다 타는 곳이 다를 수 있다. 그때만 줄에 적는다.
+  const severalBoardStops = new Set(results.map((r) => r.boardStation.name)).size > 1;
+
+  // 이름이 같은 길 양쪽 정류장을 가르는 "다음 ○○". 버스 탭 정류장 검색과 같다.
+  const nextStopNames = useNextStopNames(
+    typing && suggestStatus === "success"
+      ? suggestions.flatMap((g) => (g.stations[0] ? [g.stations[0].id] : []))
+      : [],
+  );
 
   const favoriteNames = useMemo(() => {
     const names: string[] = [];
@@ -322,7 +398,7 @@ export function RouteScreen() {
     setActive(null);
   };
 
-  // 즐겨찾기·인기 목적지 알약은 이름만 알고 있어서, 이름으로 정류장을 찾아
+  // 즐겨찾기 알약은 이름만 알고 있어서, 이름으로 정류장을 찾아
   // 이름이 같은 묶음을 고른다. 정확히 같은 이름이 없으면 글자만 채우고 검색
   // 목록에서 고르게 한다.
   const selectByName = async (name: string, field: Field) => {
@@ -334,7 +410,27 @@ export function RouteScreen() {
       const exact = groups.find((g) => isSameGroup(g, { name, stations: [] }));
       if (exact) pickGroup(field, exact);
     } catch {
-      showToast("정류장을 찾지 못했어요");
+      showToast("정류장을 불러오지 못했어요", "error");
+    }
+  };
+
+  // 인기 목적지는 부르는 이름이 실제 정류장 이름과 달라, 내릴 정류장 이름을 따로
+  // 적어 두고 바로 고른다(lib/popularDestinations).
+  const selectDestination = async (destination: PopularDestination) => {
+    setText("to", destination.label);
+    setGroup("to", null);
+    setActive(null);
+    try {
+      const group = destinationGroup(destination, await searchStations(destination.query));
+      if (group) pickGroup("to", group);
+      else {
+        // 정류장 이름이 바뀐 때다. 검색 목록에서 직접 고르게 한다.
+        setText("to", destination.query);
+        setActive("to");
+      }
+    } catch {
+      setText("to", "");
+      showToast("정류장을 불러오지 못했어요", "error");
     }
   };
 
@@ -369,7 +465,7 @@ export function RouteScreen() {
       type="button"
       onClick={() => void startFromCurrentLocation()}
       disabled={locating}
-      className="select-none touch-manipulation mb-2 w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-4 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 press"
+      className="select-none touch-manipulation w-full min-h-12 rounded-card border border-line bg-surface px-4 flex items-center gap-4 text-left text-body-strong text-ink active:bg-canvas disabled:opacity-60 press"
     >
       {locating ? (
         <Loader2 className="w-5 h-5 text-brand animate-spin" aria-hidden="true" />
@@ -502,7 +598,7 @@ export function RouteScreen() {
         {/* 1) 정류장 이름을 치는 중: 검색 결과에서 고른다 */}
         {typing && active && (
           <>
-            {active === "from" && locationButton}
+            {active === "from" && <div className="mb-2">{locationButton}</div>}
             {suggestStatus === "loading" && (
               <div className="space-y-2" role="status" aria-label="정류장 검색 중">
                 <LoadingSkeleton className="h-14" />
@@ -528,11 +624,13 @@ export function RouteScreen() {
                     key={group.stations[0]?.id ?? group.name}
                     type="button"
                     onClick={() => pickGroup(active, group)}
-                    className="w-full min-h-14 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
+                    className="w-full min-h-16 px-4 py-2 text-left select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    <p className="text-body-strong text-ink truncate">{group.name}</p>
+                    <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                      {group.name}
+                    </p>
                     <p className="mt-0 text-caption text-muted truncate tabular-nums">
-                      {groupCaption(group)}
+                      {suggestionCaption(group, nextStopNames)}
                     </p>
                   </button>
                 ))}
@@ -578,68 +676,62 @@ export function RouteScreen() {
             <ul className="space-y-2">
               {results.map((result, index) => {
                 const key = directRouteKey(result);
-                const selected = key === selectedKey;
-                const category = getRouteCategory(result.route.name);
-                const isMain = category === "본선";
-                const arrival = key in arrivals ? arrivals[key] : undefined;
-                const live =
-                  index < MAX_LIVE_ARRIVALS
-                    ? arrival === undefined
-                      ? "도착 정보 확인 중"
-                      : liveArrivalLabel(arrival)
-                    : null;
+                const expanded = key === expandedKey;
                 const walk = walkDistanceLabel(fromGroup?.origin, result);
-                const steps = selected ? buildSteps(result, walk) : [];
+                const steps = expanded ? buildSteps(result, walk) : [];
 
                 return (
                   <li
                     key={key}
                     className={`bg-surface rounded-card border overflow-hidden ${
-                      selected ? "border-brand" : "border-line"
+                      expanded ? "border-brand" : "border-line"
                     }`}
                   >
+                    {/* 접힌 한 줄에 노선 번호, 방면, 정거장 수, 도착 시간이 다 있다. 예전에는
+                        첫 결과가 저절로 펼쳐져 화면을 다 차지해서 다른 노선과 견주기
+                        어려웠고, 제목은 위 두 칸과 같은 "출발 → 도착"을 되풀이했다. */}
                     <button
                       type="button"
-                      onClick={() => setSelectedKey(key)}
-                      aria-pressed={selected}
-                      className="w-full min-h-16 px-4 py-4 text-left select-none touch-manipulation press-row active:bg-canvas"
+                      onClick={() => setExpandedKey(expanded ? null : key)}
+                      aria-expanded={expanded}
+                      className="w-full min-h-16 px-4 py-2 flex items-center gap-4 text-left select-none touch-manipulation press-row active:bg-canvas"
                     >
-                      <div className="flex items-center gap-4">
-                        {/* 버스 탭 검색 결과와 같은 배지: 48×36, 모서리 12px. */}
-                        <div
-                          className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
-                            isMain ? "bg-route-main" : "bg-route-branch"
-                          }`}
-                        >
-                          <span className="text-body-strong font-bold tabular-nums whitespace-nowrap">
-                            {result.route.number}
-                          </span>
-                          <span className="sr-only">{category}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-body-strong text-ink truncate">
-                            {result.boardStation.name}
-                            <span className="text-faint mx-2" aria-hidden="true">→</span>
-                            <span className="sr-only">에서 </span>
-                            {result.alightStation.name}
-                          </p>
-                          <p className="mt-0 text-caption text-muted truncate">
-                            {result.route.start || "기점 정보 없음"} →{" "}
-                            {result.route.end || "종점 정보 없음"} 방향
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-body-strong text-ink tabular-nums">
-                          {result.stopCount}정거장
+                      <RouteBadge
+                        number={result.route.number}
+                        isMain={isMainRoute(result.route.name)}
+                      />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                          {headsignLabel(result.route)}
                         </span>
-                      </div>
-                      {live && (
-                        <p className="mt-2 text-caption text-muted tabular-nums">
-                          {walk ? `${walk.replace("현재 위치에서 ", "")} · ` : ""}승차 정류장 · {live}
-                        </p>
+                        <span className="block text-caption text-muted tabular-nums">
+                          {result.stopCount}정거장 이동
+                        </span>
+                        {(walk || severalBoardStops) && (
+                          <span className="block text-caption text-muted truncate tabular-nums">
+                            {result.boardStation.name} 승차
+                          </span>
+                        )}
+                        {walk && (
+                          <span className="block text-caption text-muted tabular-nums">
+                            {walk.replace("현재 위치에서 ", "")}
+                          </span>
+                        )}
+                      </span>
+                      {index < MAX_LIVE_ARRIVALS && (
+                        <span className="w-16 shrink-0 text-right">
+                          <LiveArrivalCell arrival={key in arrivals ? arrivals[key] : undefined} />
+                        </span>
                       )}
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-muted transition-transform duration-normal ${
+                          expanded ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
 
-                    {selected && (
+                    {expanded && (
                       /* 행마다 아래 선을 그리고 마지막만 지우는 방식이었다. divide-y는
                          첫 행 위와 마지막 행 아래에 선을 넣지 않아 그 예외가 필요 없다. */
                       <ol className="divide-y divide-line border-t border-line">
@@ -657,7 +749,7 @@ export function RouteScreen() {
                               )}
                             </div>
                             <div className="flex-1 min-w-0 pt-2">
-                              <p className="text-body-strong text-ink">
+                              <p className="text-body-strong text-ink break-keep [overflow-wrap:anywhere]">
                                 <span className="text-brand mr-2">{idx + 1}</span>
                                 {step.title}
                               </p>
@@ -676,7 +768,10 @@ export function RouteScreen() {
               })}
             </ul>
             <p className="mt-4 text-caption text-muted">
-              정거장이 적은 순서예요. 걷는 시간과 갈아타는 경로는 아직 계산하지 않아요.
+              정거장이 적은 순서예요.
+              {results.length > MAX_LIVE_ARRIVALS &&
+                ` 도착 시간은 위 ${MAX_LIVE_ARRIVALS}개만 보여 드려요.`}{" "}
+              걷는 시간과 갈아타는 경로는 아직 계산하지 않아요.
             </p>
           </div>
         )}
@@ -684,7 +779,8 @@ export function RouteScreen() {
         {/* 3) 아직 고르는 중: 즐겨찾기·인기 목적지 알약과 안내 */}
         {!typing && !sameStop && !ready && (
           <>
-            {showLocationButton && locationButton}
+            {/* 아래 묶음과 다른 일이라 섹션 간격(32px)을 띄운다. */}
+            {showLocationButton && <div className="mb-8">{locationButton}</div>}
             {/* 근처 정류장으로 출발을 정했으면 안내 카드(지도 + 목록)가 화면의
                 위쪽을 쓴다. 알약은 도착 칸을 눌렀을 때만 보여 준다. */}
             {showShortcuts && favoriteNames.length > 0 && (
@@ -717,12 +813,12 @@ export function RouteScreen() {
                 <div className="flex flex-wrap gap-2 mb-8">
                   {POPULAR_DESTINATIONS.map((dest) => (
                     <button
-                      key={dest}
+                      key={dest.label}
                       type="button"
-                      onClick={() => void selectByName(dest, "to")}
+                      onClick={() => void selectDestination(dest)}
                       className={pillClass}
                     >
-                      {dest}
+                      {dest.label}
                     </button>
                   ))}
                 </div>

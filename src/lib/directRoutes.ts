@@ -179,8 +179,9 @@ export function isSameGroup(a: StationGroup, b: StationGroup): boolean {
   if (a.origin || b.origin) return false;
   // 정류장 하나로 고른 쪽이 있으면 이름이 아니라 정류장 ID가 겹치는지로 본다.
   // 이름이 같아도 번호가 다른 정류장(길 건너편 등)은 다른 곳이다.
-  if (a.single || b.single) {
-    return a.stations.some((x) => b.stations.some((y) => y.id === x.id));
-  }
+  // 이름이 달라도 정류장이 겹치면 같은 곳이다(인기 목적지 "전주역" 묶음과 정류장
+  // "전주역첫마중길").
+  if (a.stations.some((x) => b.stations.some((y) => y.id === x.id))) return true;
+  if (a.single || b.single) return false;
   return (normalizeStopName(a.name) || a.name) === (normalizeStopName(b.name) || b.name);
 }

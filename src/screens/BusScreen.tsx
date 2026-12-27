@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, X, Star, Bus as BusIcon, Navigation, Clock, Calendar, ChevronDown } from "lucide-react";
+import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
+import { Search, X, Star, Bus as BusIcon, Clock, Calendar, ChevronDown } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { useBusLocations } from "@/hooks/useBusLocations";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -9,12 +9,21 @@ import { fetchAllRoutes, fetchStopsForRoute, fetchRoutesForStop } from "@/servic
 import { fetchBisTimeInfo, type BisTimeInfo } from "@/api/jeonjuBis";
 import type { Route, BusStop } from "@/types/route";
 import type { Favorite } from "@/types";
-import { LoadingSkeleton, ErrorState, EmptyState, ReliabilityTag, BackButton, SegmentPill, TAB_TITLE_CLASS } from "@/components/ui";
+import {
+  LoadingSkeleton,
+  ErrorState,
+  EmptyState,
+  ReliabilityChip,
+  RouteBadge,
+  StationBadge,
+  BackButton,
+  SegmentPill,
+  TAB_TITLE_CLASS,
+} from "@/components/ui";
 import { AppHeader } from "@/components/AppHeader";
 import { Overlay } from "@/components/Overlay";
 import { ScreenStack } from "@/components/ScreenStack";
 import { LongList } from "@/components/LongList";
-import type { ReliabilityState } from "@/lib/reliability";
 import { arrivalMinutesFromSeconds } from "@/lib/formatArrival";
 import { showToast } from "@/lib/toastStore";
 import type { Station } from "@/types/route";
@@ -22,6 +31,13 @@ import { MapPin } from "lucide-react";
 import { resolveRouteId } from "@/services/arrivalService";
 import { searchStations, fetchRoutesForStation, stripCityPrefix, type StationRoute } from "@/services/stationService";
 import { parseInterval, parseTimeToMinutes } from "@/lib/interval";
+import { markSchedule } from "@/lib/scheduleGrid";
+import { departuresToday } from "@/lib/serviceSchedule";
+import { hasInterval, headsignLabel, originLabel, serviceHoursLabel } from "@/lib/routeLabel";
+import { smoothScrollTo } from "@/lib/smoothScroll";
+import { useNextStopNames } from "@/hooks/useNextStopNames";
+import { useSlowLoading } from "@/hooks/useSlowLoading";
+import { removeFavoriteWithUndo } from "@/store/removeFavorite";
 import { getRouteCategory, isMainRoute } from "@/lib/routeCategory";
 import { resolveBusStopIndex } from "@/lib/stopPosition";
 
@@ -49,6 +65,15 @@ function isSameStop(favorite: Favorite, nodeId: string, stopName: string): boole
     : favorite.stopName === stopName;
 }
 
+/** 버스 탭 안에서 연 화면. 검색 위에 차례로 쌓이고, 뒤로 가면 하나씩 걷힌다. */
+type OpenScreen = { kind: "route"; route: Route } | { kind: "station"; station: Station };
+
+/** 두 칸 전환 알약의 글자. 파랑은 곧 오는 버스에만 남기고, 고른 칸은 흰 알약과 굵기로 보인다. */
+const segmentClass = (selected: boolean) =>
+  `relative flex-1 h-8 rounded-full text-body text-ink press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
+    selected ? "font-semibold" : ""
+  }`;
+
 export function BusScreen({
   initialRouteId,
   onConsumeInitialRoute,
@@ -61,8 +86,12 @@ export function BusScreen({
   onConsumeInitialStation?: () => void;
 } = {}) {
   const [query, setQuery] = useState("");
-  const [selectedRoute, setSelectedRoute] = useState<Route | null>(null);
-  const [selectedStation, setSelectedStation] = useState<Station | null>(null);
+  /* 예전에는 고른 정류장과 노선을 하나씩만 들고 있어서 정류장 → 노선 한 방향으로만
+     갈 수 있었다. 노선 상세에서 정류장을 열 수 있게 되면서, 온 길을 차례로 쌓아 두고
+     뒤로 가기가 바로 앞 화면으로 돌아가게 한다. */
+  const [opened, setOpened] = useState<OpenScreen[]>([]);
+  const top = opened[opened.length - 1];
+  const selectedRoute = top?.kind === "route" ? top.route : null;
   /* 홈·딥링크가 고른 노선이나 정류장으로 바로 열린 화면인지. 이때는 버스 탭 자체가 미끄러져
      들어오는 중이라, 안에서 또 움직이면 두 번 겹쳐 보인다. 사용자가 이 화면 안에서 움직이면
      꺼진다. */
@@ -72,6 +101,11 @@ export function BusScreen({
 
   const [stations, setStations] = useState<Station[]>([]);
   const [stationStatus, setStationStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [stationRetry, setStationRetry] = useState(0);
+  /* 검색했을 때만 "다음 ○○"를 붙인다. 전체 목록(약 2,600개)에는 요청이 너무 늘어난다. */
+  const nextStopNames = useNextStopNames(
+    query.trim() && stationStatus === "success" ? stations.map((s) => s.id) : [],
+  );
   /* 예전에는 홈 빠른 실행 "정류장 검색"으로 들어오면 처음 값부터 정류장 칸으로
      열었다(initialSearchTab). 빠른 실행을 지우며 그 값도 걷어, 이제는 노선 칸으로
      시작한다. 정류장 칸 전환과 정류장 상세 바로 열기(아래 initialStation effect가
@@ -90,7 +124,7 @@ export function BusScreen({
   onConsumeInitialStationRef.current = onConsumeInitialStation;
 
   /* 최근 본 노선 기록.
-     setSelectedRoute를 부르는 곳이 검색 결과 클릭, 정류장 상세에서 노선
+     노선을 여는 곳이 검색 결과 클릭, 정류장 상세에서 노선
      선택, 홈 딥링크로 흩어져 있어서, 호출 지점마다 dispatch를 넣으면 새
      경로가 생길 때 빠뜨리기 쉽다. 선택된 노선이 바뀌는 순간을 한 곳에서
      보고 기록한다. */
@@ -114,7 +148,7 @@ export function BusScreen({
     const target = routes.find((r) => r.id === initialRouteId);
     if (target) {
       setOpenedFromOutside(true);
-      setSelectedRoute(target);
+      setOpened([{ kind: "route", route: target }]);
     }
     onConsumeInitialRouteRef.current?.();
   }, [initialRouteId, routes]);
@@ -123,14 +157,18 @@ export function BusScreen({
       if (!initialStation?.id) return;
       setSearchTab("station");
       setOpenedFromOutside(true);
-      setSelectedRoute(null);
-      setSelectedStation({
-        id: initialStation.id,
-        name: initialStation.name,
-        arsId: initialStation.arsId ?? "",
-        lat: null,
-        lng: null,
-      });
+      setOpened([
+        {
+          kind: "station",
+          station: {
+            id: initialStation.id,
+            name: initialStation.name,
+            arsId: initialStation.arsId ?? "",
+            lat: null,
+            lng: null,
+          },
+        },
+      ]);
       onConsumeInitialStationRef.current?.();
     }, [initialStation]);
     // 정류장 검색. 검색어가 비어 있으면 전체 정류장 목록을 보여준다 —
@@ -162,7 +200,7 @@ export function BusScreen({
         cancelled = true;
         clearTimeout(t);
       };
-    }, [query, searchTab]);
+    }, [query, searchTab, stationRetry]);
 
   const filtered = useMemo(
     () =>
@@ -184,8 +222,7 @@ export function BusScreen({
       (f) => f.type === "route" && f.refId === route.id
     );
     if (existing) {
-      dispatch({ type: "REMOVE_FAVORITE", id: existing.id });
-      showToast("즐겨찾기에서 삭제했어요");
+      removeFavoriteWithUndo(dispatch, state.favorites, existing);
     } else {
       const favorite: Favorite = {
         id: `fav-route-${route.id}`,
@@ -195,7 +232,7 @@ export function BusScreen({
         refId: route.id,
       };
       dispatch({ type: "ADD_FAVORITE", favorite });
-      showToast("즐겨찾기에 추가했어요");
+      showToast("즐겨찾기에 추가했어요", "success");
     }
   };
   const isStationFavorited = (stationId: string) =>
@@ -207,8 +244,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
     (f) => f.type === "station" && f.refId === station.id
   );
   if (existing) {
-    dispatch({ type: "REMOVE_FAVORITE", id: existing.id });
-    showToast("즐겨찾기에서 삭제했어요");
+    removeFavoriteWithUndo(dispatch, state.favorites, existing);
   } else {
     const favorite: Favorite = {
       id: `fav-station-${station.id}`,
@@ -218,44 +254,46 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
       refId: station.id,
     };
     dispatch({ type: "ADD_FAVORITE", favorite });
-    showToast("즐겨찾기에 추가했어요");
+    showToast("즐겨찾기에 추가했어요", "success");
   }
 };
 
-  const openRoute = (route: Route) => {
+  const open = (screen: OpenScreen) => {
     setOpenedFromOutside(false);
-    setSelectedRoute(route);
+    setOpened((prev) => {
+      /* 정류장과 노선을 번갈아 누르며 같은 두 화면이 끝없이 쌓이지 않게, 바로 앞 화면을
+         다시 열면 뒤로 가기와 같게 한다. */
+      const before = prev[prev.length - 2];
+      const returning =
+        (screen.kind === "route" && before?.kind === "route" && before.route.id === screen.route.id) ||
+        (screen.kind === "station" &&
+          before?.kind === "station" &&
+          stripCityPrefix(before.station.id) === stripCityPrefix(screen.station.id));
+      return returning ? prev.slice(0, -1) : [...prev, screen];
+    });
   };
-  const openStation = (station: Station) => {
+  const openRoute = (route: Route) => open({ kind: "route", route });
+  const openStation = (station: Station) => open({ kind: "station", station });
+  const goBack = () => {
     setOpenedFromOutside(false);
-    setSelectedStation(station);
+    setOpened((prev) => prev.slice(0, -1));
   };
 
-  /* 검색 → 정류장 상세 → 노선 상세 순으로 안쪽 화면이다. 들어가면 오른쪽에서 들어오고
-     뒤로 가면 반대로 나간다(ScreenStack). */
-  const view = selectedRoute
-    ? { screen: `route-${selectedRoute.id}`, order: 2 }
-    : selectedStation
-      ? { screen: `station-${selectedStation.id}`, order: 1 }
-      : { screen: "search", order: 0 };
+  /* 검색이 맨 바깥이고, 연 순서대로 안쪽 화면이다. 들어가면 오른쪽에서 들어오고 뒤로 가면
+     반대로 나간다(ScreenStack). 같은 화면이 두 번 쌓일 수 있어 순서를 이름에 넣는다. */
+  const view = {
+    screen: !top
+      ? "search"
+      : top.kind === "route"
+        ? `${opened.length}-route-${top.route.id}`
+        : `${opened.length}-station-${top.station.id}`,
+    order: opened.length,
+  };
 
-  const content = selectedRoute ? (
-    <RouteDetail
-      route={selectedRoute}
-      onBack={() => {
-        setOpenedFromOutside(false);
-        setSelectedRoute(null);
-      }}
-    />
-  ) : selectedStation ? (
-    <StationDetail
-      station={selectedStation}
-      onBack={() => {
-        setOpenedFromOutside(false);
-        setSelectedStation(null);
-      }}
-      onSelectRoute={openRoute}
-    />
+  const content = top?.kind === "route" ? (
+    <RouteDetail route={top.route} onBack={goBack} onSelectStation={openStation} />
+  ) : top?.kind === "station" ? (
+    <StationDetail station={top.station} onBack={goBack} onSelectRoute={openRoute} />
   ) : (
     <div className="h-full flex flex-col overflow-hidden bg-canvas">
             {/* 공통 얇은 헤더(DESIGN.md 8장): canvas 바탕, 제목 줄은 안전영역 +
@@ -270,7 +308,8 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               </div>
 
               {/* 노선/정류장 전환(8장): 바깥 틀과 선택 알약 모두 full 모서리,
-                  선택은 흰 알약 + brand 글자. 바깥 틀이 canvas면 헤더 바탕과
+                  선택은 흰 알약 + 굵은 글자(예전 brand 글자는 도착 시간과 같은
+                  파랑이라 뺐다). 바깥 틀이 canvas면 헤더 바탕과
                   같아져 보이지 않아 line 회색으로 깐다. 고르지 않은 쪽 글자는
                   ink다 — muted는 line 위 3.4:1이라 글자 대비가 모자라다.
                   위 mt-2: 제목을 홈 높이로 내리면서(TAB_TITLE_CLASS) 제목과 이 알약
@@ -286,11 +325,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                   /* 알약 높이 32px(h-8), 틀 안쪽 여백 8px(p-2)이라 틀 높이는 48px이다.
                      투명한 ::before로 위아래 8px씩 넓혀 누르는 영역은 48px이고,
                      여백과 같은 값이라 틀 밖으로 나가지 않는다. */
-                  className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
-                    searchTab === "route"
-                      ? "text-brand font-semibold"
-                      : "text-ink"
-                  }`}
+                  className={segmentClass(searchTab === "route")}
                 >
                   노선
                 </button>
@@ -305,11 +340,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                      3px씩 넓혔는데, 실제 알약은 37px(py-2 + 글자 21px)이라 43px에
                      그쳤다(5단계 실측). 4px씩 넓혀 45px(큰 글씨 48px)이다. 바깥 틀
                      안쪽 여백(p-2)과 같은 값이라 틀 밖으로는 나가지 않는다. */
-                  className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
-                    searchTab === "station"
-                      ? "text-brand font-semibold"
-                      : "text-ink"
-                  }`}
+                  className={segmentClass(searchTab === "station")}
                 >
                   정류장
                 </button>
@@ -360,7 +391,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
-                    <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
+                    <LoadingSkeleton className="w-14 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
                 ))}
@@ -391,45 +422,24 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     onKeyDown={(e) => e.key === "Enter" && openRoute(route)}
                     className="w-full min-h-16 px-4 py-2 text-left cursor-pointer flex items-center gap-4 select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    {/* 검색 결과는 여러 노선을 스크롤하며 비교하는 화면이라
-                        한 항목이 차지하는 높이가 중요하다. 배지를 왼쪽으로
-                        빼고 번호를 배지 안에 넣어 3단 스택을 2단으로 줄였다.
-                        4단계부터 배지는 홈 다른 즐겨찾기(7-5)와 같은 48×36,
-                        모서리 12px, 번호만 넣는다. 예전에는 번호 아래에 본선/분선을
-                        작게 적었는데, 7-5 배지와 같이 화면 읽기 프로그램용 글자로만
-                        남긴다(12장 2단계 리뷰). 둘째 줄 앞에 붙여 보니 배차 정보가
-                        잘려서 그렇게 하지 않았다. 번호가 길면 배지가 옆으로
-                        늘어난다(번호를 "…"로 자르지 않는다). */}
-                    {(() => {
-                      const label = getRouteCategory(route.name);
-                      const isMain = label === "본선";
-                      return (
-                        <div
-                          className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
-                            isMain ? "bg-route-main" : "bg-route-branch"
-                          }`}
-                        >
-                          <span className="text-body-strong font-bold tabular-nums whitespace-nowrap">
-                            {route.number}
-                          </span>
-                          <span className="sr-only">{label}</span>
-                        </div>
-                      );
-                    })()}
+                    {/* 검색 결과는 여러 노선을 스크롤하며 비교하는 화면이다. 번호를
+                        배지에 넣어 왼쪽에 모으고, 가는 곳을 가장 진하게 쓴다. 예전에는
+                        "기점 → 종점"이 한 줄에서 함께 잘려, 같은 번호의 다른 방향이
+                        똑같이 보였다. */}
+                    <RouteBadge
+                      number={route.number}
+                      isMain={isMainRoute(route.name)}
+                    />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-body-strong min-w-0">
-                        <span className="text-ink truncate">
-                          {route.start || "기점 정보 없음"}
-                        </span>
-                        <span className="text-faint shrink-0" aria-hidden="true">→</span>
-                        <span className="text-ink truncate">
-                          {route.end || "종점 정보 없음"}
-                        </span>
-                      </div>
+                      <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                        {headsignLabel(route)}
+                      </p>
                       <p className="mt-0 text-caption text-muted truncate">
-                        첫차 {route.firstBus} · 막차 {route.lastBus} · 배차{" "}
-                        {route.interval}
+                        {originLabel(route)}
+                      </p>
+                      <p className="mt-0 text-caption text-muted tabular-nums truncate">
+                        {serviceHoursLabel(route)}
                       </p>
                     </div>
 
@@ -464,18 +474,17 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
-                    <LoadingSkeleton className="w-9 h-9 rounded-tile shrink-0" />
+                    <LoadingSkeleton className="w-14 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
                 ))}
               </div>
             )}
-            {/* 오류 안내 글은 muted다(0단계 ui.tsx와 같음). 예전 빨간 글자는
-                4-2에서 빨강을 점과 아이콘에만 쓰기로 해서 바꿨다. */}
             {stationStatus === "error" && (
-              <p className="text-body text-muted text-center py-8">
-                정류장 목록을 불러오지 못했어요
-              </p>
+              <ErrorState
+                title="정류장 목록을 불러오지 못했어요"
+                onRetry={() => setStationRetry((n) => n + 1)}
+              />
             )}
             {stationStatus === "success" && stations.length === 0 && (
               <EmptyState
@@ -496,21 +505,23 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     onKeyDown={(e) => e.key === "Enter" && openStation(station)}
                     className="w-full min-h-16 px-4 py-2 flex items-center gap-4 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    {/* 정류장 결과는 홈 최근 본 노선(7-8)과 같은 36px 아이콘 타일
-                        (brand-soft + brand 아이콘 18px). 예전에는 회색 타일에
-                        초록 핀이었다. */}
-                    <span className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
-                      <MapPin className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
-                    </span>
+                    <StationBadge />
                     <div className="flex-1 min-w-0">
-                      <p className="text-body-strong text-ink truncate">
+                      <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
                         {station.name}
                       </p>
-                      {station.arsId && (
-                        <p className="text-caption text-muted mt-0">
-                          정류장번호 {station.arsId}
-                        </p>
-                      )}
+                      {/* 길 양쪽 정류장은 이름이 같다. 번호만으로는 어느 쪽인지 알 수
+                          없어 다음 정류장을 붙인다. 번호를 앞에 두어 이름이 길어도 잘리지 않고,
+                          다음 정류장이 늦게 와도 번호 자리와 줄 높이가 그대로다. */}
+                      <p className="text-caption text-muted mt-0 truncate tabular-nums">
+                        {station.arsId && <span className="sr-only">정류장번호 </span>}
+                        {[
+                          station.arsId,
+                          nextStopNames.has(station.id) && `다음 ${nextStopNames.get(station.id)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
                     </div>
                     <button
                       onClick={(e) => toggleStationFavorite(station, e)}
@@ -544,41 +555,15 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
   );
 }
 
-/**
- * 도착 목록의 한 노선이 "어디로 가는지"를 만든다.
- *
- * "기점 → 종점"을 다 쓰면 도착 시간 열(96px)과 배지(56px) 사이에 130px밖에
- * 남지 않아 종점이 잘린다 — 정작 중요한 쪽이 잘린다. 정류장에 서 있는
- * 사람에게 필요한 건 출발지가 아니라 향하는 곳이므로 "OO 방면"만 쓴다
- * (버스 정류장 안내판의 표기와도 같다).
- *
- * TAGO 도착 응답에는 방향 정보가 없어서 이미 받아 둔 노선 목록으로 채운다
- * (새로 조회하지 않는다). 못 찾으면 undefined를 돌려주고 호출 쪽이
- * 예전처럼 노선 번호를 쓴다.
- */
-function routeHeadsign(
-  sr: StationRoute,
-  routes: Route[] | null | undefined,
-): string | undefined {
-  const match = routes?.find(
-    (r) => r.number === sr.routeNo || r.rawNumber === sr.routeNo,
-  );
-  const end = match?.end?.trim();
-  return end ? `${end} 방면` : undefined;
-}
-
 /** B1. 정류장에 오는 버스 한 장. 도착 목록에서 재사용합니다. */
 function StationRouteCard({
   sr,
-  directionLabel,
   isFavorited,
   isAdding,
   onSelect,
   onToggleFavorite,
 }: {
   sr: StationRoute;
-  /** "평화동종점 방면". 노선 목록에서 찾지 못하면 undefined. */
-  directionLabel?: string;
   isFavorited: boolean;
   isAdding: boolean;
   onSelect: () => void;
@@ -590,11 +575,6 @@ function StationRouteCard({
   // 코앞에 온 것도 모르게 된다.
   const stopsOnly = minutes == null ? sr.arrprevstationcnt ?? null : null;
   const hasLiveInfo = minutes != null || stopsOnly != null;
-  // 이 목록은 20초마다 통째로 새로 받고 노선별 이력을 두지 않아 지연 추적은 하지 않고,
-  // 값이 있으면 항상 "실시간"으로 표시합니다(A1).
-  const reliability: ReliabilityState =
-    hasLiveInfo ? { source: "realtime", delayed: false } : { source: "unknown", delayed: false };
-  const isMain = sr.category === "본선";
 
   /* 오른쪽 열에 들어갈 두 줄. 위는 시간, 아래는 남은 정거장 수.
      예전에는 둘을 한 줄에 가로로 붙였는데, 왼쪽 이름 길이에 따라 시간 위치가
@@ -609,15 +589,16 @@ function StationRouteCard({
           ? "곧 도착"
           : `${stopsOnly}정거장`
         : "정보 없음";
+  // "곧 도착" 옆에 "0정거장"은 같은 말이라 쓰지 않는다.
   const stopsLabel =
-    minutes != null && sr.arrprevstationcnt != null
+    minutes != null && sr.arrprevstationcnt != null && sr.arrprevstationcnt > 0
       ? `${sr.arrprevstationcnt}정거장`
       : "";
 
   // 근거가 없으면 흐리게 물러나고, 3분 이하면 브랜드 색으로 끌어올린다.
   const etaTone = !hasLiveInfo
     ? "text-faint"
-    : minutes != null && minutes <= 3
+    : timeLabel === "곧 도착" || (minutes != null && minutes <= 3)
       ? "text-brand"
       : "text-ink";
 
@@ -638,31 +619,16 @@ function StationRouteCard({
            시선이 한 줄기로 내려간다(홈 즐겨찾기 카드와 같은 문법). */
         className="w-full text-left flex items-center gap-4 select-none touch-manipulation press-row active:bg-canvas rounded-card py-4 pl-4 pr-12"
       >
-        {/* 배지 색은 4-2(본선 brand, 분선 route-branch 초록. 예전에는 live와 같은
-            값이었고, 녹색 복원 뒤로는 한 단계 밝은 emerald-600), 모서리는 노선 배지의 12px.
-            크기는 이 카드에서만 쓰는 56px 정사각형을 그대로 둔다. */}
-        <div
-          className={`relative w-14 h-14 rounded-tile flex items-center justify-center shrink-0 ${
-            isMain ? "bg-route-main" : "bg-route-branch"
-          }`}
-        >
-          <span className="text-body-strong font-bold text-white tabular-nums truncate max-w-full px-2">
-            {sr.routeNo}
-          </span>
-          <span className="sr-only">{sr.category}</span>
-          {isFavorited && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-star flex items-center justify-center ring-2 ring-surface">
-              <Star className="w-2.5 h-2.5 text-white fill-white" aria-hidden="true" />
-            </span>
-          )}
-        </div>
+        {/* 즐겨찾기인지는 오른쪽 별이 말한다. 예전에는 배지 모서리에도 작은 별을
+            겹쳐 같은 뜻을 두 번 보였다. */}
+        <RouteBadge number={sr.routeNo} isMain={sr.category === "본선"} size="lg" />
 
         <div className="flex-1 min-w-0">
           {/* 배지가 이미 노선 번호를 크게 들고 있어서, 여기에 "104번"을 또 쓰면
               가장 진한 글자가 아무 정보도 더하지 않는다. 이 버스가 어디로
               가는지를 넣는다. 방향을 못 찾은 경우에만 노선 번호로 돌아간다. */}
           <p className="text-body-strong text-ink truncate">
-            {directionLabel ?? `${sr.routeNo}번`}
+            {sr.route.end ? headsignLabel(sr.route) : `${sr.routeNo}번`}
           </p>
 
           {/* 도착 줄. 높이를 고정해 로딩 -> 값 -> 오류 사이에 카드 높이가
@@ -680,13 +646,6 @@ function StationRouteCard({
                 {stopsLabel}
               </span>
             )}
-          </div>
-
-          {/* 신뢰도 칩 자리(높이 20px)를 늘 잡아 둔다. 예전에는 칩이 있을 때만
-              줄이 생겨, 불러오는 중 모양(칩 자리 12px)에서 값으로 바뀔 때 카드가
-              커졌다(1단계 리뷰에서 남은 항목). */}
-          <div className="mt-0 h-5">
-            {hasLiveInfo && <ReliabilityTag reliability={reliability} />}
           </div>
         </div>
       </button>
@@ -713,6 +672,35 @@ function StationRouteCard({
   );
 }
 
+/** 정류장 도착 목록의 제목 줄. 불러오는 중에도 같은 높이를 지킨다. */
+function ArrivalListHeader({ children }: { children?: ReactNode }) {
+  return <div className="h-6 flex items-center justify-between gap-4">{children}</div>;
+}
+
+/**
+ * 정류장 번호. 노선 상세나 이름을 바꾼 옛 즐겨찾기에서 열면 번호를 모르고 들어온다.
+ * 그때만 같은 이름의 정류장을 한 번 찾아 채운다. 못 찾으면 번호 없이 둔다.
+ */
+function useStationNumber(station: Station): string {
+  const [found, setFound] = useState<{ id: string; arsId: string } | null>(null);
+  useEffect(() => {
+    if (station.arsId) return;
+    let cancelled = false;
+    searchStations(station.name)
+      .then((list) => {
+        const match = list.find((s) => stripCityPrefix(s.id) === stripCityPrefix(station.id));
+        if (!cancelled && match) setFound({ id: station.id, arsId: match.arsId });
+      })
+      .catch(() => {
+        // 번호는 보조 정보라 실패해도 화면은 그대로 쓴다.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [station.id, station.name, station.arsId]);
+  return station.arsId || (found?.id === station.id ? found.arsId : "");
+}
+
 function StationDetail({
   station,
   onBack,
@@ -728,7 +716,8 @@ function StationDetail({
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [addingRouteNo, setAddingRouteNo] = useState<string | null>(null);
 
-  const { data: allRoutes } = useAsync(() => fetchAllRoutes(), []);
+  const [allRetry, setAllRetry] = useState(0);
+  const arsId = useStationNumber(station);
 
   const [detailTab, setDetailTab] = useState<"arrival" | "all">("arrival");
   const [showMoreRoutes, setShowMoreRoutes] = useState(false);
@@ -741,7 +730,7 @@ function StationDetail({
   // 기다리면 버스가 코앞에 와도 처음 본 시간이 그대로였다. "실시간 도착" 탭을
   // 보는 동안만 20초마다 다시 받는다.
   const loadedRef = useRef<{ stationId: string; at: number } | null>(null);
-  useAutoRefresh(detailTab === "arrival" ? station.id : null, (isCancelled) => {
+  const refreshArrivals = useAutoRefresh(detailTab === "arrival" ? station.id : null, (isCancelled) => {
     const loaded = loadedRef.current;
     if (
       !loaded ||
@@ -799,7 +788,7 @@ function StationDetail({
     return () => {
       cancelled = true;
     };
-  }, [detailTab, station.id]);
+  }, [detailTab, station.id, allRetry]);
 
   // 실시간 노선 즐겨찾기 여부.
   //
@@ -838,27 +827,13 @@ const isAllRouteFavorited = (route: Route) =>
     );
 
     if (existing) {
-      dispatch({
-        type: "REMOVE_FAVORITE",
-        id: existing.id,
-      });
-
-      showToast("즐겨찾기에서 삭제했어요");
+      removeFavoriteWithUndo(dispatch, state.favorites, existing);
       return;
     }
 
     setAddingRouteNo(sr.routeNo);
 
     try {
-      // 번호로 찾으면 같은 번호의 다른 방향이 먼저 걸릴 수 있다.
-      // sr.routeId는 stationService가 우리 route.id로 만든 값(`JUB${id}`)이라
-      // 접두사만 떼면 방향까지 정확한 노선을 바로 집을 수 있다.
-      const appRouteId = stripCityPrefix(sr.routeId);
-      const appRoute =
-        allRoutes?.find((r) => r.id === appRouteId) ??
-        // 혹시 목록에 없으면(캐시 시점 차이 등) 기존처럼 번호로 폴백
-        allRoutes?.find((r) => r.number === sr.routeNo || r.rawNumber === sr.routeNo);
-
       dispatch({
         type: "ADD_FAVORITE",
         favorite: {
@@ -869,15 +844,15 @@ const isAllRouteFavorited = (route: Route) =>
           refId: `${station.id}-${sr.routeId}`,
           tagoNodeId: station.id,
           tagoRouteId: sr.routeId,
-          appRouteId: appRoute?.id,
+          appRouteId: sr.route.id,
           stopName: station.name,
           routeNumber: sr.routeNo,
         },
       });
 
-      showToast("즐겨찾기에 추가했어요");
+      showToast("즐겨찾기에 추가했어요", "success");
     } catch {
-      showToast("즐겨찾기 추가에 실패했어요");
+      showToast("즐겨찾기 추가에 실패했어요", "error");
     } finally {
       setAddingRouteNo(null);
     }
@@ -893,12 +868,7 @@ const isAllRouteFavorited = (route: Route) =>
     );
 
     if (existing) {
-      dispatch({
-        type: "REMOVE_FAVORITE",
-        id: existing.id,
-      });
-
-      showToast("즐겨찾기에서 삭제했어요");
+      removeFavoriteWithUndo(dispatch, state.favorites, existing);
       return;
     }
 
@@ -908,7 +878,7 @@ const isAllRouteFavorited = (route: Route) =>
       const tagoRouteId = await resolveRouteId(route);
 
       if (!tagoRouteId) {
-        showToast("이 노선은 아직 실시간 도착정보를 지원하지 않아요");
+        showToast("이 노선은 아직 실시간 도착정보를 지원하지 않아요", "info");
         return;
       }
 
@@ -928,9 +898,9 @@ const isAllRouteFavorited = (route: Route) =>
         },
       });
 
-      showToast("즐겨찾기에 추가했어요");
+      showToast("즐겨찾기에 추가했어요", "success");
     } catch {
-      showToast("즐겨찾기 추가에 실패했어요");
+      showToast("즐겨찾기 추가에 실패했어요", "error");
     } finally {
       setAddingRouteNo(null);
     }
@@ -955,6 +925,8 @@ const isAllRouteFavorited = (route: Route) =>
       return (a.arrprevstationcnt ?? Infinity) - (b.arrprevstationcnt ?? Infinity);
     });
   }, [routes]);
+
+  const slowArrivals = useSlowLoading(status === "loading");
 
   const HERO_COUNT = 3;
   // "실시간 도착" 탭은 지금 실제로 다가오고 있는 버스만 보여주는 탭이다.
@@ -988,9 +960,9 @@ const isAllRouteFavorited = (route: Route) =>
               {station.name}
             </h1>
 
-            {station.arsId && (
+            {arsId && (
               <p className="text-caption text-muted">
-                정류장번호 {station.arsId}
+                정류장번호 {arsId}
               </p>
             )}
           </div>
@@ -1003,22 +975,14 @@ const isAllRouteFavorited = (route: Route) =>
           <SegmentPill second={detailTab === "all"} />
           <button
             onClick={() => setDetailTab("arrival")}
-            className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
-              detailTab === "arrival"
-                ? "text-brand font-semibold"
-                : "text-ink"
-            }`}
+            className={segmentClass(detailTab === "arrival")}
           >
             실시간 도착
           </button>
 
           <button
             onClick={() => setDetailTab("all")}
-            className={`relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
-              detailTab === "all"
-                ? "text-brand font-semibold"
-                : "text-ink"
-            }`}
+            className={segmentClass(detailTab === "all")}
           >
             전체 경유노선
           </button>
@@ -1034,12 +998,17 @@ const isAllRouteFavorited = (route: Route) =>
         {detailTab === "arrival" && (
           <>
             {status === "loading" && (
-              /* 완성된 목록과 같은 모양(한 판 + 구분선, 같은 행 높이)으로 깔아야
-                 값이 들어올 때 목록이 튀지 않는다. */
-              /* 줄마다 실제 카드와 같은 높이의 자리를 잡는다: 방향 줄(Body-strong
-                 한 줄 = 1.5em), 도착 줄(h-6), 칩 줄(h-5). 예전에는 막대 높이를
-                 px로 따로 맞춰 칩 줄이 12px뿐이었고, 값이 들어오면 카드가 커졌다. */
+              /* 완성된 목록과 같은 모양(제목 줄 + 카드)으로 깔아야 값이 들어올 때
+                 목록이 튀지 않는다. 줄마다 실제 카드와 같은 높이의 자리를 잡는다:
+                 방향 줄(Body-strong 한 줄 = 1.5em), 도착 줄(h-6). */
               <div className="space-y-2">
+                <ArrivalListHeader>
+                  {slowArrivals && (
+                    <p className="text-body text-muted animate-fade-in" role="status">
+                      도착 정보 확인 중
+                    </p>
+                  )}
+                </ArrivalListHeader>
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
@@ -1053,9 +1022,6 @@ const isAllRouteFavorited = (route: Route) =>
                       <div className="mt-0 h-6 flex items-center">
                         <LoadingSkeleton className="h-5 w-[5.5rem]" />
                       </div>
-                      <div className="mt-0 h-5">
-                        <LoadingSkeleton className="h-5 w-[3.25rem] rounded-full" />
-                      </div>
                     </div>
                   </div>
                 ))}
@@ -1063,9 +1029,10 @@ const isAllRouteFavorited = (route: Route) =>
             )}
 
             {status === "error" && (
-              <p className="text-body text-muted text-center py-8">
-                노선 정보를 불러오지 못했어요
-              </p>
+              <ErrorState
+                title="도착 정보를 불러오지 못했어요"
+                onRetry={refreshArrivals}
+              />
             )}
 
             {status === "success" && routesWithInfo.length === 0 && (
@@ -1082,22 +1049,23 @@ const isAllRouteFavorited = (route: Route) =>
                  도착 시간인지가 눈에 안 들어온다. 카드를 띄우고 사이를 벌린다
                  (홈 즐겨찾기와 같은 문법). */
               <div className="space-y-2">
+                {/* 이 목록의 값은 모두 실시간이라 표시를 위에 한 번만 둔다. 예전에는
+                    카드마다 "실시간" 칩이 되풀이됐다. */}
+                <ArrivalListHeader>
+                  <h2 className="text-body-strong text-ink">
+                    오는 버스 {routesWithInfo.length}개
+                  </h2>
+                  <ReliabilityChip kind="live" />
+                </ArrivalListHeader>
                 {heroRoutes.length > 0 && (
                   <>
                     {heroRoutes.map((sr) => (
                         <StationRouteCard
                           key={sr.routeId}
                           sr={sr}
-                          directionLabel={routeHeadsign(sr, allRoutes)}
                           isFavorited={isArrivalFavorited(sr)}
                           isAdding={addingRouteNo === sr.routeNo}
-                          onSelect={() => {
-                            const appRoute = allRoutes?.find(
-                              (r) => r.number === sr.routeNo || r.rawNumber === sr.routeNo
-                            );
-                            if (appRoute) onSelectRoute(appRoute);
-                            else showToast("노선 정보를 찾을 수 없어요");
-                          }}
+                          onSelect={() => onSelectRoute(sr.route)}
                           onToggleFavorite={() => handleRouteClick(sr)}
                         />
                       ))}
@@ -1110,16 +1078,9 @@ const isAllRouteFavorited = (route: Route) =>
                       <StationRouteCard
                         key={sr.routeId}
                         sr={sr}
-                        directionLabel={routeHeadsign(sr, allRoutes)}
                         isFavorited={isArrivalFavorited(sr)}
                         isAdding={addingRouteNo === sr.routeNo}
-                        onSelect={() => {
-                          const appRoute = allRoutes?.find(
-                            (r) => r.number === sr.routeNo || r.rawNumber === sr.routeNo
-                          );
-                          if (appRoute) onSelectRoute(appRoute);
-                          else showToast("노선 정보를 찾을 수 없어요");
-                        }}
+                        onSelect={() => onSelectRoute(sr.route)}
                         onToggleFavorite={() => handleRouteClick(sr)}
                       />
                     ))}
@@ -1156,7 +1117,7 @@ const isAllRouteFavorited = (route: Route) =>
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
-                    <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
+                    <LoadingSkeleton className="w-14 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                     <LoadingSkeleton className="h-4 w-4 rounded-full shrink-0" />
                   </div>
@@ -1165,9 +1126,10 @@ const isAllRouteFavorited = (route: Route) =>
             )}
 
             {allStatus === "error" && (
-              <p className="text-body text-muted text-center py-8">
-                경유 노선을 불러오지 못했어요
-              </p>
+              <ErrorState
+                title="경유 노선을 불러오지 못했어요"
+                onRetry={() => setAllRetry((n) => n + 1)}
+              />
             )}
 
             {allStatus === "success" &&
@@ -1175,16 +1137,14 @@ const isAllRouteFavorited = (route: Route) =>
                 <EmptyState
                   icon={BusIcon}
                   title="경유 노선이 없어요"
-                  subtitle="정류장 이름이 일치하는 노선이 없습니다"
+                  subtitle="이 정류장에 서는 노선을 찾지 못했어요"
                 />
               )}
 
             {allStatus === "success" &&
               allViaRoutes.length > 0 && (
                 <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
-                  {allViaRoutes.map((route) => {
-                    const isMain = isMainRoute(route.name);
-                    return (
+                  {allViaRoutes.map((route) => (
                     <div
                       key={route.id}
                       role="button"
@@ -1193,27 +1153,15 @@ const isAllRouteFavorited = (route: Route) =>
                       onKeyDown={(e) => e.key === "Enter" && onSelectRoute(route)}
                       className="w-full min-h-16 px-4 py-2 text-left flex items-center gap-4 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
                     >
-                      {/* 노선 검색 결과와 같은 배지를 쓴다. 같은 것(노선)을
-                          두 화면에서 다르게 그릴 이유가 없다. 4단계부터 그 배지가
-                          7-5 배지(48×36, 번호만)가 되어 본선/분선은 화면 읽기용
-                          글자로만 남는다. 예전에는 배지 안 작은 글자로 보였다. */}
-                      <div
-                        className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
-                          isMain ? "bg-route-main" : "bg-route-branch"
-                        }`}
-                      >
-                        <span className="text-body-strong font-bold tabular-nums whitespace-nowrap">
-                          {route.number}
-                        </span>
-                        <span className="sr-only">{isMain ? "본선" : "분선"}</span>
-                      </div>
+                      {/* 노선 검색 결과와 같은 배지와 읽는 순서다. */}
+                      <RouteBadge number={route.number} isMain={isMainRoute(route.name)} />
 
-                      {/* 배지에 번호가 이미 있다. 진한 글자에는 이 노선이
-                          어디로 가는지를 넣는다 — 노선 검색 결과와 같은 읽는
-                          순서가 된다. */}
                       <div className="flex-1 min-w-0">
-                        <p className="text-body-strong text-ink truncate">
-                          {route.start} → {route.end}
+                        <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
+                          {headsignLabel(route)}
+                        </p>
+                        <p className="mt-0 text-caption text-muted truncate">
+                          {originLabel(route)}
                         </p>
                       </div>
 
@@ -1240,8 +1188,7 @@ const isAllRouteFavorited = (route: Route) =>
                         </button>
                       )}
                     </div>
-                    );
-                  })}
+                  ))}
                 </div>
               )}
           </>
@@ -1251,7 +1198,15 @@ const isAllRouteFavorited = (route: Route) =>
   );
 }
 
-function RouteDetail({ route, onBack }: { route: Route; onBack: () => void }) {
+function RouteDetail({
+  route,
+  onBack,
+  onSelectStation,
+}: {
+  route: Route;
+  onBack: () => void;
+  onSelectStation: (station: Station) => void;
+}) {
   const { data: stops, status, retry } = useAsync(() => fetchStopsForRoute(route.id), [route.id]);
   const { state, dispatch } = useApp();
   const [showSchedule, setShowSchedule] = useState(false);
@@ -1296,7 +1251,7 @@ const isArrivalFavorited = (stop: BusStop) =>
     isSameStop(f, stop.id, stop.name)
   );
 
-const handleStopClick = async (stop: BusStop) => {
+const toggleStopFavorite = async (stop: BusStop) => {
   // 바로 위 isArrivalFavorited와 같은 기준(appRouteId + nodeId)으로 찾아야 한다.
   // routeNumber로 찾으면 같은 번호의 반대 방향 즐겨찾기를 지워버리고,
   // 정류장을 이름으로 찾으면 같은 이름의 다른 정류장을 지워버린다.
@@ -1307,8 +1262,7 @@ const handleStopClick = async (stop: BusStop) => {
       isSameStop(f, stop.id, stop.name)
   );
   if (existing) {
-    dispatch({ type: "REMOVE_FAVORITE", id: existing.id });
-    showToast("즐겨찾기에서 삭제했어요");
+    removeFavoriteWithUndo(dispatch, state.favorites, existing);
     return;
   }
 
@@ -1321,7 +1275,7 @@ const handleStopClick = async (stop: BusStop) => {
     const routeId = `JUB${route.id}`;
     const nodeId = stop.id;
     if (!route.id || !nodeId) {
-      showToast("이 정류장은 아직 실시간 도착정보를 지원하지 않아요");
+      showToast("이 정류장은 아직 실시간 도착정보를 지원하지 않아요", "info");
       return;
     }
     dispatch({
@@ -1339,13 +1293,30 @@ const handleStopClick = async (stop: BusStop) => {
         routeNumber: route.number,
       },
     });
-    showToast("즐겨찾기에 추가했어요");
+    showToast("즐겨찾기에 추가했어요", "success");
   } catch {
-    showToast("즐겨찾기 추가에 실패했어요");
+    showToast("즐겨찾기 추가에 실패했어요", "error");
   } finally {
     setAddingStopId(null);
   }
 };
+
+  /* 버스가 서 있는 정류장을 위에 모아 보여 주고, 누르면 그 줄로 내려간다. 정류장이
+     수십 개라 버스가 아래쪽에 있으면 첫 화면에서 보이지 않았다. */
+  const stopRowRefs = useRef(new Map<number, HTMLLIElement>());
+  const scrollToStop = (index: number) => {
+    const row = stopRowRefs.current.get(index);
+    const scroller = row?.closest<HTMLElement>("[data-scroll-root]");
+    if (!row || !scroller) return;
+    // 위쪽은 붙어 있는 헤더가 가리므로 화면 가운데쯤에 오게 한다.
+    const offset = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const target = scroller.scrollTop + offset - scroller.clientHeight / 2;
+    smoothScrollTo(
+      scroller,
+      Math.max(0, Math.min(target, scroller.scrollHeight - scroller.clientHeight)),
+    );
+  };
+  const busStops = [...busesByStopIndex.entries()].sort((a, b) => a[0] - b[0]);
   
 
  
@@ -1360,12 +1331,11 @@ const handleStopClick = async (stop: BusStop) => {
           <>
             {/* 값이 없는 항목은 라벨만 남아 "-" 하나가 줄 끝에 떠 있었다.
                 있는 것만 쓴다. */}
-            <div className="flex items-center gap-4 mt-0 text-caption text-muted">
-              <span>첫차 {route.firstBus}</span>
-              <span>막차 {route.lastBus}</span>
-              <span>배차 {route.interval}</span>
-              {route.distance && route.distance !== "-" && <span>{route.distance}</span>}
-            </div>
+            <p className="mt-0 text-caption text-muted tabular-nums">
+              {[serviceHoursLabel(route), route.distance !== "-" && route.distance]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
             <button
               onClick={() => setShowSchedule(true)}
               /* 파랑은 이 앱에서 "곧 온다"는 뜻이다. 보조 동작인 이 버튼이
@@ -1391,8 +1361,9 @@ const handleStopClick = async (stop: BusStop) => {
                 {getRouteCategory(route.name)}
               </span>
             </h1>
+            {/* 가는 곳을 앞에 둔다. 이름이 길면 뒤의 기점이 잘린다. */}
             <p className="text-caption text-muted truncate">
-              {route.start || "기점 정보 없음"} → {route.end || "종점 정보 없음"}
+              {headsignLabel(route)} · {originLabel(route)}
             </p>
           </div>
           {/* 노선 즐겨찾기. 뒤로 가기와 같은 원형 버튼(보이는 원 40px, 누르는
@@ -1405,8 +1376,7 @@ const handleStopClick = async (stop: BusStop) => {
                 (f) => f.type === "route" && f.refId === route.id
               );
               if (existing) {
-                dispatch({ type: "REMOVE_FAVORITE", id: existing.id });
-                showToast("즐겨찾기에서 삭제했어요");
+                removeFavoriteWithUndo(dispatch, state.favorites, existing);
               } else {
                 dispatch({
                   type: "ADD_FAVORITE",
@@ -1418,7 +1388,7 @@ const handleStopClick = async (stop: BusStop) => {
                     refId: route.id,
                   },
                 });
-                showToast("즐겨찾기에 추가했어요");
+                showToast("즐겨찾기에 추가했어요", "success");
               }
             }}
             aria-label={
@@ -1481,6 +1451,30 @@ const handleStopClick = async (stop: BusStop) => {
         )}
       </div>
 
+      {busStops.length > 0 && stops && (
+        <section className="pt-4">
+          <h2 className="px-4 text-body-strong text-ink mb-2">버스가 있는 정류장 {busStops.length}곳</h2>
+          <ul className="flex gap-2 overflow-x-auto scrollbar-hide px-4">
+            {busStops.map(([index, list]) => (
+              <li key={index} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => scrollToStop(index)}
+                  aria-label={`${stops[index].name}, 버스 ${list.length}대. 목록에서 위치 보기`}
+                  className="press min-h-12 max-w-[14rem] px-4 py-2 rounded-tile bg-surface border border-line flex items-center gap-2 text-left select-none touch-manipulation active:bg-canvas"
+                >
+                  <BusIcon className="w-4 h-4 text-live-icon shrink-0" aria-hidden="true" />
+                  <span className="text-body text-ink truncate">{stops[index].name}</span>
+                  {list.length > 1 && (
+                    <span className="text-caption text-muted tabular-nums shrink-0">{list.length}대</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="px-4 pt-4">
         {status === "loading" && (
           <div className="space-y-2">
@@ -1494,73 +1488,90 @@ const handleStopClick = async (stop: BusStop) => {
           <EmptyState title="경유 정류장 정보가 없어요" />
         )}
         {status === "success" && stops && stops.length > 0 && (
-          <div className="relative">
-            {/* 세로선은 정류장 점의 가운데(점 16px의 절반 = 0.5rem)를 지난다.
-                예전에는 left 19px라 점 가운데(8px)에서 11px 비껴 지나갔다.
-                위아래는 첫 점과 마지막 점의 가운데쯤(1.25rem)에서 끝낸다. */}
-            <div className="absolute left-[calc(0.5rem-1px)] top-4 bottom-4 w-0.5 bg-line" aria-hidden="true" />
-            <div className="space-y-2">
+          <ol>
             {stops.map((stop, stopIndex) => {
-                const stopBuses = busesByStopIndex.get(stopIndex) ?? [];
-                const hasBus = stopBuses.length > 0;
+              const stopBuses = busesByStopIndex.get(stopIndex) ?? [];
+              const hasBus = stopBuses.length > 0;
+              const favorited = isArrivalFavorited(stop);
 
-                return (
-                  <div key={`${stop.order}-${stop.id}`} className="relative flex items-start gap-4">
-                    {/* 정류장 점: 버스가 있으면 brand로 채우고(예전 밝은 파랑은
-                        흰 글자 대비 3.7:1), 없으면 흰 면 + faint 테두리. */}
-                    <div
-                      className={`relative z-10 mt-4 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-normal ${
-                        hasBus ? "bg-brand border-brand scale-125" : "bg-surface border-faint scale-100"
-                      }`}
-                    >
-                      {/* B2. 버스가 지금 이 정류장에 있다는 걸 은은한 펄스로 전달 — 장식이 아니라 실시간 상태 신호입니다 */}
-                      {hasBus && (
-                        <span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-60" />
-                      )}
-                      <span className="sr-only">{stop.order}</span>
-                    </div>
-                    <button
-                      onClick={() => handleStopClick(stop)}
-                      disabled={addingStopId === stop.id}
-                      /* 행 사이 간격이 4px뿐이라 위아래 2px씩만 넓힌다. 이웃 행과
-                         맞닿기는 해도 겹치지는 않는다(간격 4 -> 0). */
-                      className="relative flex-1 flex items-center justify-between py-2 px-4 rounded-tile active:bg-surface press-row text-left select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5"
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-micro font-medium text-muted tabular-nums w-5 shrink-0">
-                          {stop.order}
-                        </span>
-                        <span className="text-body text-ink">{stop.name}</span>
-                        {/* 버스 표시: brand 알약 + 흰 글자(5.2:1). 예전 밝은 파랑
-                            위 10px 흰 글자는 3.7:1이었다. 글자는 Micro(rem). */}
-                        {hasBus && (
-                          <span
-                            key={stopBuses[0].vehicleNo}
-                            className="flex items-center gap-2 bg-brand-fill text-white text-micro px-2 rounded-full animate-stop-badge-in"
-                          >
-                            <Navigation className="w-2.5 h-2.5" aria-hidden="true" />
-                            {stopBuses[0].vehicleNo || "버스"}
-                            {stopBuses.length > 1 && ` +${stopBuses.length - 1}`}
-                          </span>
-                        )}
-                      </div>
-                      {addingStopId === stop.id ? (
-                        <span className="w-4 h-4 border-2 border-line border-t-brand rounded-full animate-spin shrink-0" />
-                      ) : (
-                        <Star
-                          className={`w-4 h-4 shrink-0 transition-colors ${
-                            isArrivalFavorited(stop)
-                              ? "text-star fill-star"
-                              : "text-faint"
-                          }`}
-                        />
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-              </div>
-          </div>
+              return (
+                <li
+                  key={`${stop.order}-${stop.id}`}
+                  ref={(el) => {
+                    if (el) stopRowRefs.current.set(stopIndex, el);
+                    else stopRowRefs.current.delete(stopIndex);
+                  }}
+                  /* 점, 이름, 별의 가운데를 한 줄에 맞춘다. 예전에는 점에 윗여백을 따로 줘서
+                     이름보다 5px 아래에 있었다. */
+                  className="relative flex items-center gap-2"
+                >
+                  {/* 세로선은 정류장 점의 가운데(점 16px의 절반 = 0.5rem)를 지난다. 줄마다
+                      나눠 그려, 이름이 두 줄이 돼도 첫 점과 마지막 점의 가운데에서 끝난다. */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-[calc(0.5rem-1px)] w-0.5 bg-line ${
+                      stopIndex === 0 ? "top-1/2" : "top-0"
+                    } ${stopIndex === stops.length - 1 ? "bottom-1/2" : "bottom-0"}`}
+                  />
+                  {/* 정류장 점: 버스가 있으면 brand로 채우고(예전 밝은 파랑은
+                      흰 글자 대비 3.7:1), 없으면 흰 면 + faint 테두리. */}
+                  <span
+                    className={`relative z-10 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-normal ${
+                      hasBus ? "bg-brand border-brand scale-125" : "bg-surface border-faint scale-100"
+                    }`}
+                  >
+                    {/* B2. 버스가 지금 이 정류장에 있다는 걸 은은한 펄스로 전달 — 장식이 아니라 실시간 상태 신호입니다 */}
+                    {hasBus && (
+                      <span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-60" />
+                    )}
+                  </span>
+                  {/* 이름을 누르면 정류장 화면이 열리고, 즐겨찾기는 별로만 한다. 예전에는
+                      줄 전체가 즐겨찾기라, 정류장을 보려고 누르면 바로 저장됐다. */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectStation({ id: stop.id, name: stop.name, arsId: "", lat: null, lng: null })
+                    }
+                    className="flex-1 min-w-0 min-h-12 flex items-center gap-2 flex-wrap py-2 px-2 rounded-tile active:bg-surface press-row text-left select-none touch-manipulation"
+                  >
+                    <span className="text-micro font-medium text-muted tabular-nums w-5 shrink-0">
+                      {stop.order}
+                    </span>
+                    <span className="text-body text-ink">{stop.name}</span>
+                    {/* 버스 표시: brand 알약 + 흰 글자(5.2:1). 예전 밝은 파랑
+                        위 10px 흰 글자는 3.7:1이었다. 글자는 Micro(rem). */}
+                    {hasBus && (
+                      <span
+                        key={stopBuses[0].vehicleNo}
+                        className="flex items-center gap-2 bg-brand-fill text-white text-micro px-2 rounded-full animate-stop-badge-in"
+                      >
+                        <BusIcon className="w-3 h-3" aria-hidden="true" />
+                        {stopBuses[0].vehicleNo || "버스"}
+                        {stopBuses.length > 1 && ` +${stopBuses.length - 1}`}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleStopFavorite(stop)}
+                    disabled={addingStopId === stop.id}
+                    aria-label={`${stop.name} ${favorited ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가"}`}
+                    className="press w-11 h-11 shrink-0 rounded-full flex items-center justify-center active:bg-surface select-none touch-manipulation"
+                  >
+                    {addingStopId === stop.id ? (
+                      <span className="w-4 h-4 border-2 border-line border-t-brand rounded-full animate-spin" />
+                    ) : (
+                      <Star
+                        className={`w-4 h-4 transition-colors ${
+                          favorited ? "text-star fill-star" : "text-faint"
+                        }`}
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
 
@@ -1597,49 +1608,35 @@ function generateTimetable(firstBus: string, lastBus: string, interval: string):
   return times;
 }
 
-/**
- * 시간표 각 칸의 "이미 지난 시각 / 다음 출발" 여부를 계산합니다.
- *
- * 시각을 그냥 분으로 바꿔 지금과 비교하면 자정을 넘겨 운행하는 노선에서
- * 어긋난다. 막차가 "00:20"이면 그 값은 20분이라 새벽이 아닌 이상 늘 "아직
- * 안 옴"으로 뜨고, 반대로 0시 10분에 열어보면 그날 낮의 모든 시각이 아직
- * 안 온 것으로 보인다. 목록은 첫차부터 순서대로이므로, 시각이 앞 시각보다
- * 크게 작아지는 지점을 자정으로 보고 24시간을 더해 하나의 연속된 시간축으로
- * 편 뒤 비교한다.
- *
- * 단순히 "작아지면 자정"으로 보지 않고 12시간 이상 뒤로 뛴 경우만 자정으로
- * 인정한다 — 원본 시간표가 정렬돼 있지 않을 때 그 뒤 전부가 다음 날로
- * 밀리는 걸 막는다.
- */
-function markSchedule(times: string[], nextWindowMin: number, now = new Date()) {
-  const DAY = 24 * 60;
-  let offset = 0;
-  let prev = -1;
+/** 배차 시각 칸들. 다음 출발 하나만 파랗게 채우고 "다음"이라고 적는다. */
+function ScheduleGrid({ times }: { times: string[] }) {
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {markSchedule(times).map(({ time, isPast, isNext }, i) => (
+        <div
+          key={time + "-" + i}
+          /* 지난 시각은 muted다. 예전 faint(2.4:1)는 읽기 어려웠다. */
+          className={`h-12 rounded-tile flex flex-col items-center justify-center text-body tabular-nums ${
+            isNext
+              ? "bg-brand-fill text-white font-bold"
+              : isPast
+                ? "bg-canvas text-muted"
+                : "bg-canvas text-ink font-semibold"
+          }`}
+        >
+          {isNext && <span className="text-micro leading-tight">다음</span>}
+          <span className="leading-tight">{time}</span>
+          {isPast && <span className="sr-only">지난 시각</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
 
-  const minutes = times.map((time) => {
-    const m = parseTimeToMinutes(time);
-    if (Number.isNaN(m)) return NaN;
-    if (prev !== -1 && prev - m > 12 * 60) offset += DAY;
-    prev = m;
-    return m + offset;
-  });
-
-  // 지금 시각도 같은 축에 올린다. 자정을 넘긴 운행이 있고 지금이 첫차보다
-  // 이르면, 지금은 어제 시작한 운행의 연장선(+24시간) 위에 있는 것이다.
-  const first = minutes.find((m) => !Number.isNaN(m));
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const nowOnAxis =
-    offset > 0 && first !== undefined && nowMin < first ? nowMin + DAY : nowMin;
-
-  return times.map((time, i) => {
-    const dep = minutes[i];
-    if (Number.isNaN(dep)) return { time, isPast: false, isNext: false };
-    return {
-      time,
-      isPast: dep < nowOnAxis,
-      isNext: dep >= nowOnAxis && dep <= nowOnAxis + nextWindowMin,
-    };
-  });
+/** 오늘 다니지 않는 시각. 토요일·일요일에만 있다. */
+function skippedToday(schedule: BisTimeInfo, now: Date): string {
+  const day = now.getDay();
+  return day === 6 ? schedule.satSkip : day === 0 ? schedule.holidaySkip : "";
 }
 
 function DispatchScheduleModal({
@@ -1654,6 +1651,7 @@ function DispatchScheduleModal({
     [route.firstBus, route.lastBus, route.interval]
   );
   const intervalInfo = parseInterval(route.interval);
+  const intervalKnown = hasInterval(route);
 
   const [realSchedule, setRealSchedule] = useState<BisTimeInfo | null>(null);
   const [realStatus, setRealStatus] = useState<"loading" | "success" | "unavailable">("loading");
@@ -1678,7 +1676,13 @@ function DispatchScheduleModal({
     };
   }, [route.id]);
 
-  
+  /* 오늘 다니지 않는 시각은 표에서 뺀다. 예전에는 표에 그대로 두고 아래에만 적어서,
+     일요일에 없는 22:07을 보고 기다릴 수 있었다. 첫차·막차도 오늘 표에 맞춘다. */
+  const today = useMemo(() => new Date(), []);
+  const todayTimes = realSchedule ? departuresToday(realSchedule, today) : [];
+  const removed = realSchedule ? realSchedule.times.length - todayTimes.length : 0;
+  const firstBus = removed > 0 ? (todayTimes[0] ?? "-") : route.firstBus;
+  const lastBus = removed > 0 ? (todayTimes[todayTimes.length - 1] ?? "-") : route.lastBus;
 
   return (
     <>
@@ -1706,28 +1710,31 @@ function DispatchScheduleModal({
               {getRouteCategory(route.name)}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${intervalKnown ? "grid-cols-3" : "grid-cols-2"}`}>
             <div className="bg-canvas rounded-tile p-4 text-center">
               <div className="flex items-center justify-center mb-0">
                 <Calendar className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
               </div>
               <p className="text-micro font-medium text-muted mb-0">첫차</p>
-              <p className="text-body font-bold text-ink tabular-nums">{route.firstBus}</p>
+              <p className="text-body font-bold text-ink tabular-nums">{firstBus}</p>
             </div>
             <div className="bg-canvas rounded-tile p-4 text-center">
               <div className="flex items-center justify-center mb-0">
                 <Calendar className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
               </div>
               <p className="text-micro font-medium text-muted mb-0">막차</p>
-              <p className="text-body font-bold text-ink tabular-nums">{route.lastBus}</p>
+              <p className="text-body font-bold text-ink tabular-nums">{lastBus}</p>
             </div>
-            <div className="bg-canvas rounded-tile p-4 text-center">
-              <div className="flex items-center justify-center mb-0">
-                <Clock className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+            {/* 배차간격을 모르는 노선이 대부분이라, 모르면 칸을 뺀다. */}
+            {intervalKnown && (
+              <div className="bg-canvas rounded-tile p-4 text-center">
+                <div className="flex items-center justify-center mb-0">
+                  <Clock className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
+                </div>
+                <p className="text-micro font-medium text-muted mb-0">배차간격</p>
+                <p className="text-body font-bold text-ink tabular-nums">{route.interval}</p>
               </div>
-              <p className="text-micro font-medium text-muted mb-0">배차간격</p>
-              <p className="text-body font-bold text-brand tabular-nums">{route.interval}</p>
-            </div>
+            )}
           </div>
           {intervalInfo && (
             <p className="text-caption text-muted mt-4 text-center">
@@ -1740,7 +1747,7 @@ function DispatchScheduleModal({
           {realStatus === "loading" && (
             <div className="grid grid-cols-4 gap-2">
               {Array.from({ length: 8 }).map((_, i) => (
-                <LoadingSkeleton key={i} className="h-9 w-full" />
+                <LoadingSkeleton key={i} className="h-12 w-full" />
               ))}
             </div>
           )}
@@ -1748,38 +1755,32 @@ function DispatchScheduleModal({
           {realStatus === "success" && realSchedule && (
             <>
               <h3 className="text-body-strong text-ink mb-2 flex items-center gap-2">
-                <Navigation className="w-4 h-4 text-brand" aria-hidden="true" />
+                <Clock className="w-4 h-4 text-faint" aria-hidden="true" />
                 실제 배차시간표
                 <span className="inline-flex items-center h-5 px-2 rounded-full bg-brand-soft text-brand text-micro ml-2">
                   공식 데이터
                 </span>
               </h3>
-              <div className="grid grid-cols-4 gap-2">
-                {markSchedule(realSchedule.times, intervalInfo?.min ?? 15).map(
-                  ({ time, isPast, isNext }, i) => {
-                  const cls = isNext
-                    ? "bg-brand-fill text-white font-bold"
-                    : isPast
-                    ? "bg-canvas text-faint"
-                    : "bg-canvas text-ink";
-                  return (
-                    <div
-                      key={time + "-" + i}
-                      className={"py-2 rounded-tile text-center text-body tabular-nums transition-colors " + cls}
-                    >
-                      {time}
-                    </div>
-                  );
-                })}
-              </div>
+              {todayTimes.length > 0 ? (
+                <ScheduleGrid times={todayTimes} />
+              ) : (
+                <p className="text-body text-muted text-center py-8">오늘은 운행하는 시각이 없어요</p>
+              )}
+              {removed > 0 && (
+                <p className="text-caption text-ink mt-4 tabular-nums">
+                  오늘({today.getDay() === 6 ? "토요일" : "일요일"})은 {skippedToday(realSchedule, today)}{" "}
+                  버스가 다니지 않아 표에서 뺐어요
+                </p>
+              )}
               {realSchedule.note && (
                 <p className="text-caption text-muted mt-4 whitespace-pre-line">{realSchedule.note}</p>
               )}
-              {realSchedule.satSkip && (
+              {/* 오늘 뺀 요일은 위에서 이미 말했으므로 다른 요일만 적는다. */}
+              {realSchedule.satSkip && !(removed > 0 && today.getDay() === 6) && (
                 <p className="text-caption text-muted mt-2">토요일 미운행: {realSchedule.satSkip}</p>
               )}
-              {realSchedule.holidaySkip && (
-                <p className="text-caption text-muted mt-0">일요일(공휴일) 미운행: {realSchedule.holidaySkip}</p>
+              {realSchedule.holidaySkip && !(removed > 0 && today.getDay() === 0) && (
+                <p className="text-caption text-muted mt-2">일요일(공휴일) 미운행: {realSchedule.holidaySkip}</p>
               )}
             </>
           )}
@@ -1787,28 +1788,11 @@ function DispatchScheduleModal({
           {realStatus === "unavailable" && (
             <>
               <h3 className="text-body-strong text-ink mb-2 flex items-center gap-2">
-                <Navigation className="w-4 h-4 text-brand" aria-hidden="true" />
+                <Clock className="w-4 h-4 text-faint" aria-hidden="true" />
                 예상 출발 시간표
               </h3>
               {timetable.length > 0 ? (
-                <div className="grid grid-cols-4 gap-2">
-                  {markSchedule(timetable, intervalInfo?.min ?? 15).map(
-                    ({ time, isPast, isNext }, i) => {
-                    const cls = isNext
-                      ? "bg-brand-fill text-white font-bold"
-                      : isPast
-                      ? "bg-canvas text-faint"
-                      : "bg-canvas text-ink";
-                    return (
-                      <div
-                        key={time + "-" + i}
-                        className={"py-2 rounded-tile text-center text-body tabular-nums transition-colors " + cls}
-                      >
-                        {time}
-                      </div>
-                    );
-                  })}
-                </div>
+                <ScheduleGrid times={timetable} />
               ) : (
                 <div className="flex flex-col items-center justify-center py-8">
                   <Clock className="w-8 h-8 text-faint mb-2" aria-hidden="true" />

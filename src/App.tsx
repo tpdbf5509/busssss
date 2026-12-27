@@ -13,6 +13,7 @@ import { RouteScreen } from "@/screens/RouteScreen";
 import { AlertScreen } from "@/screens/AlertScreen";
 import { MyScreen } from "@/screens/MyScreen";
 import { useDropoffAlertMonitor } from "@/hooks/useDropoffAlertMonitor";
+import { favoriteArsId } from "@/lib/favoriteDisplay";
 import { stopDropoffAlarm } from "@/services/alertMonitorService";
 import { BellRing, Info, X } from "lucide-react";
 
@@ -62,7 +63,7 @@ function AppContent() {
       setPendingStation({
         id: fav.refId,
         name: fav.name,
-        arsId: fav.label !== "정류장" ? fav.label : undefined,
+        arsId: favoriteArsId(fav),
       });
     } else if (fav.type === "stop_route") {
       // appRouteId가 없으면(옵셔널 필드) 노선 상세로는 못 가지만, 정류장

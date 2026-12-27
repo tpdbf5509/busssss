@@ -256,6 +256,23 @@ export function permissionHelpWhere(): string {
   return isNativeApp() ? "설정 앱에서 허용해 주세요" : "브라우저 설정에서 허용해 주세요";
 }
 
+/**
+ * 알림이 막힌 뒤 다시 켜는 순서. 한 번 거부하면 앱이 권한 창을 다시 띄울 수 없어서
+ * "허용하기" 버튼을 눌러도 아무 일이 없다. 그때 버튼 대신 이 순서를 보여 준다.
+ */
+export function permissionHelpSteps(): string[] {
+  if (isNativeApp() || document.documentElement.classList.contains("ios-standalone")) {
+    return ["아이폰 설정 앱을 열어요", "알림에서 BUS STOP을 찾아요", "알림 허용을 켜요"];
+  }
+  if (!("Notification" in window)) {
+    // 아이폰 Safari는 홈 화면에 추가한 앱에서만 알림을 허용한다(iOS 16.4부터).
+    return /iPhone|iPad|iPod/.test(navigator.userAgent)
+      ? ["공유 버튼을 누르고 홈 화면에 추가해요", "홈 화면의 BUS STOP을 열어요", "이 화면에서 알림을 허용해요"]
+      : ["이 브라우저는 알림을 지원하지 않아요", "크롬처럼 알림을 지원하는 브라우저로 열어요"];
+  }
+  return ["주소창 옆 사이트 설정을 열어요", "알림을 허용으로 바꿔요", "이 화면을 새로고침해요"];
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   const native = await requestNativeNotificationPermission();
   if (native !== null) return native;
