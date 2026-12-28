@@ -54,7 +54,7 @@ public/                manifest.json, sw.js, icons/
 - **모든 외부 API는 Supabase Edge Function 프록시로 부릅니다.** 브라우저에서 공공 API를 직접 부르지 않습니다(CORS).
   - `tago-proxy`: TAGO 도착 정보, 버스 위치
   - `jeonju-proxy`: 전주시 노선 API
-  - `bis-proxy`: 전주 ITS. `?routeId=`는 배차시간표, `?nodeId=`는 정류장 도착 예정(차량번호 포함)
+  - `bis-proxy`: 전주 ITS. `?routeId=`는 배차시간표, `?nodeId=`는 정류장 도착 예정(차량번호 포함), `?positionRouteId=`는 노선의 버스 위치
   - `sync-bus-data`: 정적 노선 데이터를 DB에 채우는 함수
   - `sync-station-coords`: 정류장 좌표(`bus_station_coords`)를 TAGO에서 받아 채우는 함수. `?dryRun=1`이면 읽기만 합니다
 - 환경 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
@@ -63,6 +63,8 @@ public/                manifest.json, sw.js, icons/
   - 버스 위치, 도착 시간 → API 실시간 호출
 - **TAGO 규칙**: 전주 cityCode `35010`, 노선·정류장 ID는 `JUB` 접두사
 - **요청 제한(403/429)**: 한꺼번에 많이 부르지 않습니다. 순서대로, 간격을 두고 부릅니다(`sync-bus-data`는 350ms 간격 + 백오프). 새 화면에서 API 호출을 늘리기 전에 기존 캐시와 훅을 먼저 씁니다.
+- **버스 위치는 ITS를 먼저 쓰고, 실패할 때만 `jeonju-proxy`를 부릅니다**(`fetchBusLocations`). `jeonju-proxy`의 버스 위치 API는 하루 약 1,000번이 한도이고 모든 사용자가 나눠 씁니다. 다 쓰면 자정까지 모든 노선이 끊깁니다(2026-12-27 제보, 약 1,000번 성공한 뒤 전부 거부). 화면 확인도 운영 서버를 부르면 이 한도를 쓰므로 가짜 응답으로 합니다. ITS 순번은 `CURRENT_NODE_ORD`가 `sequence_no`와 같고 `LATEST_STOP_ORD`는 다릅니다.
+- **서버 오류 응답의 원문을 화면에 쓰지 않습니다.** 내용은 콘솔에만 남기고 화면에는 정해 둔 문구를 씁니다.
 - **캐시**: 도착 정보 15초 캐시, 같은 정류장의 여러 노선은 한 번만 호출(`arrivalService`)
 - **버스 위치는 정류장 단위입니다.** 전주 실시간 API는 GPS 좌표가 아니라 "가장 가까운 정류장 순번"만 줍니다. 지도 위 정확한 위치나 정류장 사이 연속 이동은 표시할 수 없습니다.
 - **도착 시간은 GPS로 본 그 버스의 것만 씁니다**(`lib/arrivalMatch.ts`의 `resolveArrival`, 홈·정류장·길찾기 공통). TAGO 도착 목록은 3~5분 동안 같은 값에 멈춰 있어(실측 2026-12-25, 정류장 8곳) 그대로 쓰면 실제보다 늦고, 지나간 버스의 시간이 다음 버스에 붙습니다("32정거장 전인데 1분"). 순서: ① ITS 도착 목록(30초 안쪽으로 바뀜, 대략 9정거장 안의 버스만)에서 차량번호가 같은 버스 ② TAGO 시간을 GPS 정거장 수에 맞춰 줄인 값 ③ 시간 없이 정거장 수만. TAGO 값을 그대로 화면에 쓰지 않습니다.

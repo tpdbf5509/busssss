@@ -36,7 +36,7 @@ import { showToast } from "@/lib/toastStore";
 import { indexOfStopByOrder, maxStopsBefore } from "@/lib/stopPosition";
 import { isMainRoute } from "@/lib/routeCategory";
 import { headsignLabel, originLabel } from "@/lib/routeLabel";
-import { alertVehicleMode, listPickableVehicles, vehicleLabel } from "@/lib/dropoffAlert";
+import { alertVehicleMode, isSameVehicle, listPickableVehicles, vehicleLabel } from "@/lib/dropoffAlert";
 import type { AlertSetting, AlertRecord } from "@/types";
 import type { Route, BusStop } from "@/types/route";
 import {
@@ -920,8 +920,7 @@ function VehicleChoices({
             <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line max-h-[45vh] overflow-y-auto">
               {pickable.vehicles.map((v) => {
                 const isCurrent =
-                  currentVehicleNo != null &&
-                  currentVehicleNo.replace(/\s+/g, "") === v.vehicleNo.replace(/\s+/g, "");
+                  currentVehicleNo != null && isSameVehicle(currentVehicleNo, v.vehicleNo);
                 return (
                   <button
                     key={v.vehicleNo}

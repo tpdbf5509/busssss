@@ -4,14 +4,13 @@ import type { Route, BusLocation } from "@/types/route";
 
 type Status = "idle" | "loading" | "success" | "error";
 
-const REFRESH_INTERVAL_MS = 15000; // TAGO 데이터 갱신주기(10~20초)에 맞춤
+const REFRESH_INTERVAL_MS = 15000; // 버스 위치 갱신주기(10~20초)에 맞춤
 // 일시적으로 빈 응답이 와도 이전 위치를 잠시 유지해 화면이 깜빡이지 않게 합니다.
 const EMPTY_GRACE_MS = 45000;
 
 export function useBusLocations(route: Route | null) {
   const [data, setData] = useState<BusLocation[] | null>(null);
   const [status, setStatus] = useState<Status>("idle");
-  const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastNonEmptyRef = useRef<{ locations: BusLocation[]; at: number } | null>(null);
@@ -39,10 +38,10 @@ export function useBusLocations(route: Route | null) {
         }
 
         setStatus("success");
-        setError(null);
         setLastUpdated(new Date());
       } catch (err) {
-        setError(err instanceof Error ? err.message : "오류가 발생했습니다.");
+        // 오류 내용은 기록만 한다. 화면 문구는 화면이 정한다.
+        console.debug("[useBusLocations] 버스 위치 조회 실패:", err);
         // 백그라운드 실패 시에는 기존 데이터/상태를 유지해 깜빡임을 줄입니다.
         if (!isBackground) setStatus("error");
       }
@@ -69,5 +68,5 @@ export function useBusLocations(route: Route | null) {
     };
   }, [route, load]);
 
-  return { data, status, error, lastUpdated, retry: () => load(false) };
+  return { data, status, lastUpdated, retry: () => load(false) };
 }

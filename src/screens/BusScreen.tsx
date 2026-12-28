@@ -1213,7 +1213,6 @@ function RouteDetail({
   const {
     data: buses,
     status: busStatus,
-    error: busError,
     lastUpdated,
     retry: retryBuses,
   } = useBusLocations(route);
@@ -1427,7 +1426,7 @@ const toggleStopFavorite = async (stop: BusStop) => {
         />
         <span className="text-caption text-muted">
           {busStatus === "loading" && "실시간 위치 불러오는 중"}
-          {busStatus === "error" && busError}
+          {busStatus === "error" && "버스 위치를 불러오지 못했어요"}
           {busStatus === "success" && buses && buses.length > 0 && "실시간 위치 연동 중"}
           {busStatus === "success" && buses && buses.length === 0 && "현재 운행 중인 버스가 없어요"}
         </span>

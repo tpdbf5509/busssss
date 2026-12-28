@@ -1,4 +1,5 @@
 import { resolveBusStopIndex, type BusPositionResolution } from "@/lib/stopPosition";
+import { vehicleKey } from "@/lib/arrivalMatch";
 import type { AlertSetting } from "@/types";
 import type { BusLocation, BusStop } from "@/types/route";
 
@@ -56,8 +57,13 @@ export function alertVehicleMode(alert: AlertSetting): AlertVehicleMode {
   return "all";
 }
 
-/** 차량번호 비교. 응답마다 띄어쓰기가 다르게 올 수 있어 공백을 빼고 맞춘다. */
+/**
+ * 차량번호 비교. 위치를 주는 곳이 둘이라(fetchBusLocations) 같은 버스가
+ * "1309"와 "전주1309"로 올 수 있어, 숫자 네 자리가 있으면 그것으로 맞춘다.
+ */
 export function isSameVehicle(a: string, b: string): boolean {
+  const key = vehicleKey(a);
+  if (key.length === 4) return key === vehicleKey(b);
   return a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
 }
 
@@ -189,10 +195,13 @@ export function evaluateDropoffAlert(input: DropoffInput): DropoffDecision {
     // 고정한 알림은 고정 시각을 키에 더한다. 같은 날 같은 차량을 다시 골라
     // 새로 고정했는데, 앞선 고정에서 남은 키 때문에 구간 안에서 고른 경우
     // 울리지 않는 일을 막는다. 모든 차량 기준 키는 예전 모양 그대로다.
+    // 차량번호는 네 자리로 줄여 쓴다. 위치를 주는 곳이 도중에 바뀌어 "1309"가
+    // "전주1309"로 와도 같은 버스로 두 번 울리지 않는다.
+    const vehicle = vehicleKey(bus.vehicleNo) || bus.vehicleNo;
     const key =
       mode === "bound"
-        ? `${today}_${alert.id}_${bus.vehicleNo}_${alert.boundAt}`
-        : `${today}_${alert.id}_${bus.vehicleNo}`;
+        ? `${today}_${alert.id}_${vehicle}_${alert.boundAt}`
+        : `${today}_${alert.id}_${vehicle}`;
 
     // 이 차량이 아직 트리거 구간 앞에 있으면 발송 기록을 푼다.
     //
