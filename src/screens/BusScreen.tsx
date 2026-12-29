@@ -15,7 +15,6 @@ import {
   EmptyState,
   ReliabilityChip,
   RouteBadge,
-  StationBadge,
   BackButton,
   SegmentPill,
   TAB_TITLE_CLASS,
@@ -68,10 +67,10 @@ function isSameStop(favorite: Favorite, nodeId: string, stopName: string): boole
 /** 버스 탭 안에서 연 화면. 검색 위에 차례로 쌓이고, 뒤로 가면 하나씩 걷힌다. */
 type OpenScreen = { kind: "route"; route: Route } | { kind: "station"; station: Station };
 
-/** 두 칸 전환 알약의 글자. 파랑은 곧 오는 버스에만 남기고, 고른 칸은 흰 알약과 굵기로 보인다. */
+/** 두 칸 전환 알약의 글자. 고른 칸은 흰 알약 + 파란 굵은 글자다. */
 const segmentClass = (selected: boolean) =>
-  `relative flex-1 h-8 rounded-full text-body text-ink press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
-    selected ? "font-semibold" : ""
+  `relative flex-1 h-8 rounded-full text-body press select-none touch-manipulation before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2 ${
+    selected ? "text-brand font-semibold" : "text-ink"
   }`;
 
 export function BusScreen({
@@ -308,8 +307,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               </div>
 
               {/* 노선/정류장 전환(8장): 바깥 틀과 선택 알약 모두 full 모서리,
-                  선택은 흰 알약 + 굵은 글자(예전 brand 글자는 도착 시간과 같은
-                  파랑이라 뺐다). 바깥 틀이 canvas면 헤더 바탕과
+                  선택은 흰 알약 + brand 글자. 바깥 틀이 canvas면 헤더 바탕과
                   같아져 보이지 않아 line 회색으로 깐다. 고르지 않은 쪽 글자는
                   ink다 — muted는 line 위 3.4:1이라 글자 대비가 모자라다.
                   위 mt-2: 제목을 홈 높이로 내리면서(TAB_TITLE_CLASS) 제목과 이 알약
@@ -391,7 +389,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
-                    <LoadingSkeleton className="w-14 h-9 rounded-tile shrink-0" />
+                    <LoadingSkeleton className="w-12 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
                 ))}
@@ -422,22 +420,32 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     onKeyDown={(e) => e.key === "Enter" && openRoute(route)}
                     className="w-full min-h-16 px-4 py-2 text-left cursor-pointer flex items-center gap-4 select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    {/* 검색 결과는 여러 노선을 스크롤하며 비교하는 화면이다. 번호를
-                        배지에 넣어 왼쪽에 모으고, 가는 곳을 가장 진하게 쓴다. 예전에는
-                        "기점 → 종점"이 한 줄에서 함께 잘려, 같은 번호의 다른 방향이
-                        똑같이 보였다. */}
-                    <RouteBadge
-                      number={route.number}
-                      isMain={isMainRoute(route.name)}
-                    />
+                    {/* 검색 결과는 여러 노선을 스크롤하며 비교하는 화면이라 한 항목의
+                        높이가 중요하다. 진한 색 배지에 번호만 넣고 글은 두 줄로 둔다.
+                        연한 배지 + 세 줄 배치를 써 봤으나 사용자 요청으로 되돌렸다
+                        (DESIGN.md 12장). 분선은 색과 화면 읽기용 글자로 구분한다.
+                        번호가 길면 배지가 옆으로 늘어난다(번호를 "…"로 자르지 않는다). */}
+                    <span
+                      className={`min-w-12 h-9 px-2 rounded-tile flex items-center justify-center shrink-0 text-white ${
+                        isMainRoute(route.name) ? "bg-route-main" : "bg-route-branch"
+                      }`}
+                    >
+                      <span className="text-body-strong font-bold tabular-nums whitespace-nowrap">
+                        {route.number}
+                      </span>
+                      <span className="sr-only">{getRouteCategory(route.name)}</span>
+                    </span>
 
                     <div className="flex-1 min-w-0">
-                      <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
-                        {headsignLabel(route)}
-                      </p>
-                      <p className="mt-0 text-caption text-muted truncate">
-                        {originLabel(route)}
-                      </p>
+                      <div className="flex items-center gap-2 text-body-strong min-w-0">
+                        <span className="text-ink truncate">
+                          {route.start || "기점 정보 없음"}
+                        </span>
+                        <span className="text-faint shrink-0" aria-hidden="true">→</span>
+                        <span className="text-ink truncate">
+                          {route.end || "종점 정보 없음"}
+                        </span>
+                      </div>
                       <p className="mt-0 text-caption text-muted tabular-nums truncate">
                         {serviceHoursLabel(route)}
                       </p>
@@ -474,7 +482,7 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
               <div className="bg-surface rounded-card border border-line overflow-hidden divide-y divide-line">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="min-h-16 px-4 py-2 flex items-center gap-4">
-                    <LoadingSkeleton className="w-14 h-9 rounded-tile shrink-0" />
+                    <LoadingSkeleton className="w-9 h-9 rounded-tile shrink-0" />
                     <LoadingSkeleton className="h-4 flex-1" />
                   </div>
                 ))}
@@ -505,7 +513,10 @@ const toggleStationFavorite = (station: Station, e: React.MouseEvent) => {
                     onKeyDown={(e) => e.key === "Enter" && openStation(station)}
                     className="w-full min-h-16 px-4 py-2 flex items-center gap-4 cursor-pointer select-none touch-manipulation press-row active:bg-canvas"
                   >
-                    <StationBadge />
+                    <span className="w-9 h-9 rounded-tile bg-brand-soft flex items-center justify-center shrink-0">
+                      <MapPin className="w-4.5 h-4.5 text-brand" aria-hidden="true" />
+                      <span className="sr-only">정류장</span>
+                    </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-body-strong leading-snug text-ink line-clamp-2 break-keep [overflow-wrap:anywhere]">
                         {station.name}
