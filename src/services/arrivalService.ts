@@ -7,6 +7,7 @@ import { normalizeStopName } from "@/lib/stopPosition";
 import {
   parseTagoArrival,
   resolveArrival,
+  tagoNeeded,
   type BisArrival,
   type TagoArrival,
 } from "@/lib/arrivalMatch";
@@ -35,6 +36,12 @@ export interface ArrivalInfo {
 }
 
 const ARRIVAL_CACHE_TTL_MS = 15_000;
+/**
+ * TAGO가 필요한데 GPS로 버스는 이미 찾았을 때, TAGO를 기다리는 한도.
+ * TAGO는 보통 0.1초에 오지만 4건 중 1건은 2초 넘게 걸린다(서버 기록, 2026-12-28).
+ * 한도가 지나면 정거장 수를 먼저 보여 주고, TAGO가 늦게 오면 시간을 채운다.
+ */
+const TAGO_GRACE_MS = 1_500;
 const arrivalCache = new Map<string, { value: ArrivalInfo | null; expiresAt: number }>();
 const arrivalInFlight = new Map<string, Promise<ArrivalInfo | null>>();
 /** 정류장(nodeId) 단위 원본 응답 캐시 — 같은 정류장의 여러 노선이 API를 1번만 호출 */
@@ -282,6 +289,7 @@ function tagoArrivalsForRoute(
 export function clearArrivalCache() {
   arrivalCache.clear();
   arrivalInFlight.clear();
+  refineCallbacks.clear();
   stationItemsCache.clear();
   stationItemsInFlight.clear();
   bisArrivalsCache.clear();
@@ -291,7 +299,33 @@ export function clearArrivalCache() {
 export type FetchArrivalOptions = {
   /** true면 캐시를 무시하고 최신 데이터를 요청 (수동 새로고침용) */
   force?: boolean;
+  /**
+   * 정거장 수만 먼저 돌려준 뒤 늦게 온 TAGO로 시간을 채웠을 때 한 번 불린다.
+   * 안 쓰는 호출부는 다음 갱신에서 같은 값을 받는다.
+   */
+  onRefine?: (info: ArrivalInfo | null) => void;
 };
+
+type RefineCallback = NonNullable<FetchArrivalOptions["onRefine"]>;
+/** 진행 중인 요청에 함께 붙은 onRefine 모음. 요청이 끝나면 지운다. */
+const refineCallbacks = new Map<string, Set<RefineCallback>>();
+
+/** 정해진 시간 안에 오면 값을, 아니면 null을 돌려준다. */
+function withinGrace<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+}
 
 /**
  * 한 노선의 도착 정보. 오는 버스가 없으면 null이고, 서버에 연결하지 못해 알 수 없으면
@@ -327,10 +361,15 @@ export async function fetchArrivalInfo(
   const running = arrivalInFlight.get(key);
   if (running) {
     console.debug("[CACHE] arrival IN-FLIGHT", key);
+    if (options?.onRefine) refineCallbacks.get(key)?.add(options.onRefine);
     return running;
   }
 
   console.debug("[CACHE] arrival MISS", key, force ? "(force)" : "");
+
+  const callbacks = new Set<RefineCallback>();
+  if (options?.onRefine) callbacks.add(options.onRefine);
+  refineCallbacks.set(key, callbacks);
 
   const request = enqueueArrivalRequest(async (): Promise<ArrivalInfo | null> => {
     // TAGO가 비었거나 실패해도 여기서 끝내면 안 된다.
@@ -340,36 +379,80 @@ export async function fetchArrivalInfo(
     // 버스는 순번 11, 즐겨찾기한 전주대학교는 순번 35) 홈 즐겨찾기 카드만
     // "정보 없음"으로 뜨는 문제가 있었다. 버스가 오고 있다는 사실은 GPS로
     // 확정하고, 두 도착 목록은 시간을 붙이는 데만 쓴다.
+    //
+    // TAGO는 다른 둘과 같이 출발시키지만 기다리는 것은 필요할 때만이다. 세 개를
+    // 모두 기다리던 때는 가장 느린 TAGO가 화면 속도를 정했다(평균 1.3초, 10건 중
+    // 1건은 5초 넘음. 나머지 둘은 0.1~0.3초).
     let tagoFailed = false;
-    const [tagoItems, bisItems, gps] = await Promise.all([
-      fetchStationArrivalItems(nodeId, force).catch((error) => {
-        console.warn("[BUS STOP] TAGO 도착 정보 실패", { nodeId, error });
-        tagoFailed = true;
-        return [];
-      }),
+    const tagoPromise = fetchStationArrivalItems(nodeId, force).catch((error) => {
+      console.warn("[BUS STOP] TAGO 도착 정보 실패", { nodeId, error });
+      tagoFailed = true;
+      return null;
+    });
+    const [bisItems, gps] = await Promise.all([
       fetchStationBisArrivals(nodeId, force),
       // route를 아직 못 구했으면(호출부가 조회 중) GPS로 확인할 방법이 없다.
       route ? findNearestApproachingBus(route, nodeId) : null,
     ]);
 
-    const tago = tagoArrivalsForRoute(tagoItems, routeId);
     const bis = bisItems?.filter((b) => b.routeId === stripCityPrefix(routeId)) ?? null;
 
     // "TAGO는 곧 온다는데 GPS에는 차량이 0대"인 순간은 둘 중 하나가 틀렸다는
     // 뜻이라 기록해 둔다(arrivalDiagnostics 참고).
-    const soonest = [...tago].sort((a, b) => a.seconds - b.seconds)[0];
-    if (route && soonest && gps && !gps.hasLiveData && gps.liveDataMiss) {
-      recordArrivalDisagreement({
-        at: new Date().toISOString(),
-        routeId: route.id,
-        routeNumber: routeNumber ?? route.number,
-        nodeId,
-        tagoMinutes: arrivalMinutesFromSeconds(soonest.seconds),
-        tagoStops: soonest.stopsAway,
-        miss: gps.liveDataMiss,
+    const recordDisagreement = (tago: TagoArrival[]) => {
+      const soonest = [...tago].sort((a, b) => a.seconds - b.seconds)[0];
+      if (route && soonest && gps && !gps.hasLiveData && gps.liveDataMiss) {
+        recordArrivalDisagreement({
+          at: new Date().toISOString(),
+          routeId: route.id,
+          routeNumber: routeNumber ?? route.number,
+          nodeId,
+          tagoMinutes: arrivalMinutesFromSeconds(soonest.seconds),
+          tagoStops: soonest.stopsAway,
+          miss: gps.liveDataMiss,
+        });
+      }
+    };
+
+    // 교통정보센터와 GPS만으로 답이 정해지면 TAGO를 기다리지 않는다.
+    if (!tagoNeeded(gps, bis)) {
+      void tagoPromise.then((items) => {
+        if (items) recordDisagreement(tagoArrivalsForRoute(items, routeId));
       });
+      const info = resolveArrival(gps, bis, []);
+      if (!info && isUnverified(gps, false, bisItems === null)) {
+        throw new ArrivalUnavailableError();
+      }
+      return info;
     }
 
+    // GPS로 버스를 찾았으면 정거장 수는 이미 확실하다. TAGO가 늦으면 그것만 먼저
+    // 돌려주고 시간은 나중에 채운다. 버스를 못 찾았으면 TAGO가 유일한 단서라
+    // 끝까지 기다린다.
+    const gpsFoundBus = gps?.hasLiveData === true && gps.bus != null;
+    const tagoItems = gpsFoundBus ? await withinGrace(tagoPromise, TAGO_GRACE_MS) : await tagoPromise;
+
+    if (gpsFoundBus && tagoItems === null && !tagoFailed) {
+      const provisional = resolveArrival(gps, bis, []);
+      void tagoPromise.then((items) => {
+        if (!items) return;
+        const tago = tagoArrivalsForRoute(items, routeId);
+        recordDisagreement(tago);
+        const refined = resolveArrival(gps, bis, tago);
+        // 그 사이 새로 받은 값이 저장돼 있으면 덮어쓰지 않는다.
+        const current = arrivalCache.get(key);
+        if (current && current.value === provisional) {
+          arrivalCache.set(key, { value: refined, expiresAt: current.expiresAt });
+        }
+        const waiting = [...callbacks];
+        callbacks.clear();
+        for (const callback of waiting) callback(refined);
+      });
+      return provisional;
+    }
+
+    const tago = tagoArrivalsForRoute(tagoItems ?? [], routeId);
+    recordDisagreement(tago);
     const info = resolveArrival(gps, bis, tago);
     if (!info && isUnverified(gps, tagoFailed, bisItems === null)) {
       throw new ArrivalUnavailableError();
@@ -394,6 +477,7 @@ export async function fetchArrivalInfo(
     return value;
   } finally {
     arrivalInFlight.delete(key);
+    refineCallbacks.delete(key);
   }
 }
 

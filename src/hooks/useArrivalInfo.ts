@@ -26,6 +26,9 @@ export function useArrivalInfo(
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [reliability, setReliability] = useState<ReliabilityState>(UNKNOWN_RELIABILITY);
   const hasDataRef = useRef(false);
+  // 조회마다 올린다. 정거장 수만 먼저 받고 시간이 나중에 채워지는 경우(onRefine),
+  // 그 사이 더 새 조회가 시작됐거나 화면이 닫혔으면 늦은 값을 버리기 위해서다.
+  const loadIdRef = useRef(0);
   const receivedAtRef = useRef<number | null>(null);
   const trackerRef = useRef(new ArrivalReliabilityTracker());
   const intervalRef = useRef(interval);
@@ -56,6 +59,7 @@ export function useArrivalInfo(
       }
 
       const quiet = opts?.quiet === true || hasDataRef.current;
+      const loadId = ++loadIdRef.current;
       try {
         if (!quiet) setStatus("loading");
         if (opts?.force) setIsRefreshing(true);
@@ -64,7 +68,16 @@ export function useArrivalInfo(
           nodeId,
           routeId,
           routeNumber,
-          { force: opts?.force },
+          {
+            force: opts?.force,
+            // TAGO가 늦어 정거장 수만 먼저 보였다면, 시간이 오는 대로 채운다.
+            onRefine: (refined) => {
+              if (loadId !== loadIdRef.current || !refined) return;
+              setReliability(trackerRef.current.update(refined.minutes, intervalRef.current));
+              setData(refined);
+              receivedAtRef.current = Date.now();
+            },
+          },
           routeRef.current,
         );
 
@@ -127,7 +140,10 @@ export function useArrivalInfo(
       load({ quiet: true });
     }, ARRIVAL_REFRESH_MS);
 
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      loadIdRef.current += 1;
+    };
   }, [nodeId, routeId, route?.id, load]);
 
   // 수동 새로고침 구독 (홈 새로고침 버튼 → remount 없이 갱신)

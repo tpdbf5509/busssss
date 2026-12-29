@@ -65,9 +65,11 @@ public/                manifest.json, sw.js, icons/
 - **요청 제한(403/429)**: 한꺼번에 많이 부르지 않습니다. 순서대로, 간격을 두고 부릅니다(`sync-bus-data`는 350ms 간격 + 백오프). 새 화면에서 API 호출을 늘리기 전에 기존 캐시와 훅을 먼저 씁니다.
 - **버스 위치는 ITS를 먼저 쓰고, 실패할 때만 `jeonju-proxy`를 부릅니다**(`fetchBusLocations`). `jeonju-proxy`의 버스 위치 API는 하루 약 1,000번이 한도이고 모든 사용자가 나눠 씁니다. 다 쓰면 자정까지 모든 노선이 끊깁니다(2026-12-27 제보, 약 1,000번 성공한 뒤 전부 거부). 화면 확인도 운영 서버를 부르면 이 한도를 쓰므로 가짜 응답으로 합니다. ITS 순번은 `CURRENT_NODE_ORD`가 `sequence_no`와 같고 `LATEST_STOP_ORD`는 다릅니다.
 - **서버 오류 응답의 원문을 화면에 쓰지 않습니다.** 내용은 콘솔에만 남기고 화면에는 정해 둔 문구를 씁니다.
+- **노선 목록과 노선별 정류장 목록은 폰에 하루 저장합니다**(`lib/staticCache.ts`, `routeService`). 앱을 열 때마다 노선 454개(약 260KB)를 받은 뒤에야 홈이 도착 조회를 시작했고, 데이터 서버(Supabase DB)는 싱가포르에 있어 한국에서 왕복이 깁니다. DB의 노선 데이터가 바뀌면 최대 하루 늦게 반영됩니다. 실시간 값(도착·위치)은 저장하지 않습니다. `index.html`의 `preconnect`는 빌드할 때 `VITE_SUPABASE_URL`로 채워집니다.
 - **캐시**: 도착 정보 15초 캐시, 같은 정류장의 여러 노선은 한 번만 호출(`arrivalService`)
 - **버스 위치는 정류장 단위입니다.** 전주 실시간 API는 GPS 좌표가 아니라 "가장 가까운 정류장 순번"만 줍니다. 지도 위 정확한 위치나 정류장 사이 연속 이동은 표시할 수 없습니다.
 - **도착 시간은 GPS로 본 그 버스의 것만 씁니다**(`lib/arrivalMatch.ts`의 `resolveArrival`, 홈·정류장·길찾기 공통). TAGO 도착 목록은 3~5분 동안 같은 값에 멈춰 있어(실측 2026-12-25, 정류장 8곳) 그대로 쓰면 실제보다 늦고, 지나간 버스의 시간이 다음 버스에 붙습니다("32정거장 전인데 1분"). 순서: ① ITS 도착 목록(30초 안쪽으로 바뀜, 대략 9정거장 안의 버스만)에서 차량번호가 같은 버스 ② TAGO 시간을 GPS 정거장 수에 맞춰 줄인 값 ③ 시간 없이 정거장 수만. TAGO 값을 그대로 화면에 쓰지 않습니다.
+- **TAGO를 기다리는 것은 필요할 때만입니다**(`arrivalMatch.tagoNeeded`, `arrivalService`). TAGO 도착은 보통 0.1초인데 4건 중 1건이 2초, 10건 중 1건이 5초 넘게 걸립니다(서버 기록 2026-12-28, 24시간 약 2,000건). 세 조회를 다 기다리던 때는 가장 느린 TAGO가 화면 속도를 정했습니다. 이제 ITS와 GPS만으로 답이 정해지면 TAGO를 기다리지 않고, TAGO가 꼭 필요한데 GPS로 버스를 찾았으면 1.5초만 기다려 정거장 수를 먼저 보여 준 뒤 TAGO가 오면 시간을 채웁니다(`onRefine`). GPS로 버스를 못 찾았을 때는 TAGO가 유일한 단서라 끝까지 기다립니다. `tagoNeeded`는 `resolveArrival`의 분기와 같은 순서라 한쪽을 고치면 다른 쪽도 고칩니다(시험이 둘의 일치를 확인).
 - **도착 분은 내림입니다**(`arrivalMinutesFromSeconds`). 반올림으로 바꾸지 않습니다. 늦게 말하면 버스를 놓치기 때문입니다.
 - **`fetchArrivalInfo`가 `null`이면 "확인해 보니 오는 버스가 없음"이고, 연결 실패는 `ArrivalUnavailableError`를 던집니다.** 두 가지를 섞지 않습니다(화면 상태 `empty` / `error`, 길찾기는 `"failed"`). 새로고침 결과는 `triggerArrivalRefresh()`가 돌려주는 성공·실패 수로 알립니다.
 - **노선은 번호가 아니라 ID나 `Route`로 넘깁니다.** 같은 번호가 방향·분선별로 여러 개라 번호로 다시 찾으면 다른 노선이 나옵니다. 정류장 화면은 `StationRoute.route`를 그대로 씁니다.
@@ -81,6 +83,7 @@ public/                manifest.json, sw.js, icons/
 
 - 사용자 데이터는 모두 localStorage에만 있습니다. 서버에 올라가는 사용자 데이터는 없습니다.
   - `busssss_favorites_v1`, `busssss_alerts_v1`, `busssss_recent_routes_v1`, `busssss_alert_records_v1`(알림 센터), `busssss_settings_v1`(큰 글씨·색약·시간대별 내 정류장·화면 모드·음성 안내), `busssss_bis_times_v1`(오늘 날짜의 ITS 배차시간표, 노선별, 날짜가 다르면 버림)
+  - 사용자 데이터가 아닌 정적 데이터 저장: `busssss_routes_v1`(노선 목록, 하루), `busssss_route_stops_v1`(노선별 정류장 목록, 하루, 최대 12노선)
   - 하차 알림 감시용: `busssss_alert_fired_v1`(이미 울린 알림, 중복 방지), `busssss_alert_vehicle_seen_v1`(고정한 차량을 마지막으로 본 시각)
 - 저장 형식을 바꿀 때는 예전 데이터가 그대로 읽히게 합니다. 새 필드는 선택 필드(`?`)로 추가합니다.
 - 즐겨찾기 이름: 사용자가 붙인 이름은 `Favorite.nickname?`(선택 필드), `label`은 노선·정류장 번호입니다. 예전에는 이름이 `label`을 덮어써서, 읽을 때 `normalizeFavorite`가 옮깁니다. 화면에 쓸 이름과 둘째 줄은 `lib/favoriteDisplay.ts`만 씁니다. 손대지 않은 옛 예시 즐겨찾기는 읽을 때 뺍니다(`lib/exampleFavorites.ts`). 처음 여는 앱은 빈 목록입니다.

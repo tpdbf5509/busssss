@@ -289,3 +289,86 @@ describe("연결 실패와 오는 버스 없음", () => {
     });
   });
 });
+
+describe("TAGO가 느릴 때 (2026-12-28 속도 조사)", () => {
+  /** 풀지 않는 한 끝나지 않는 TAGO 응답 */
+  function slowTago() {
+    let release: (items: unknown[]) => void = () => {};
+    getSttnAcctoArvlPrearngeInfoList.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    return (items: unknown[]) => release(items);
+  }
+
+  it("전주시 도착 목록에 같은 차량이 있으면 TAGO를 기다리지 않는다", async () => {
+    slowTago(); // 끝내 오지 않는다
+    fetchBisArrivals.mockResolvedValue([
+      { routeId: "305001493", minutes: 9, stopsAway: 6, vehicleNo: "1770" },
+    ]);
+    findNearestApproachingBus.mockResolvedValue({
+      hasLiveData: true,
+      bus: { stopsAway: 6, vehicleNo: "1770" },
+    });
+
+    const info = await fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
+
+    expect(info).toEqual({ minutes: 9, stopsAway: 6 });
+  });
+
+  it("TAGO가 꼭 필요한데 늦으면 정거장 수를 먼저 주고, 오면 시간을 채운다", async () => {
+    // 앞 시험이 남긴 진짜 타이머(요청 대기열)가 끝나야 가짜 시계가 맞게 돈다.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.useFakeTimers();
+    try {
+      const release = slowTago();
+      findNearestApproachingBus.mockResolvedValue({
+        hasLiveData: true,
+        bus: { stopsAway: 12, vehicleNo: "1312" }, // 전주시 목록에 없는 먼 버스
+      });
+      const refined: unknown[] = [];
+
+      const request = fetchArrivalInfo(
+        NODE,
+        ROUTE_ID,
+        "75",
+        { onRefine: (info) => refined.push(info) },
+        route75,
+      );
+      await vi.advanceTimersByTimeAsync(1_600);
+      expect(await request).toEqual({ minutes: null, stopsAway: 12 });
+
+      release([{ routeid: ROUTE_ID, arrtime: "720", arrprevstationcnt: "12" }]);
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(refined).toEqual([{ minutes: 12, stopsAway: 12 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("GPS로 버스를 못 찾았으면 TAGO가 늦어도 끝까지 기다린다", async () => {
+    // 앞 시험이 남긴 진짜 타이머(요청 대기열)가 끝나야 가짜 시계가 맞게 돈다.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.useFakeTimers();
+    try {
+      const release = slowTago();
+      findNearestApproachingBus.mockResolvedValue({ hasLiveData: false, bus: null, liveDataMiss: "error" });
+
+      const request = fetchArrivalInfo(NODE, ROUTE_ID, "75", undefined, route75);
+      let done = false;
+      void request.then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(done).toBe(false);
+
+      release([{ routeid: ROUTE_ID, arrtime: "240", arrprevstationcnt: "3" }]);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await request).toEqual({ minutes: 4, stopsAway: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

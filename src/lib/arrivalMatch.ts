@@ -78,6 +78,27 @@ function tagoMinutesForBus(tago: TagoArrival[], stopsAway: number): number | nul
 }
 
 /**
+ * TAGO 값이 있어야 답이 정해지는지.
+ *
+ * TAGO는 가끔 몇 초씩 걸린다(실측 2026-12-28, 서버 기록 24시간: 4건 중 1건이 2초
+ * 넘음, 10건 중 1건은 5초 넘음). 그런데 교통정보센터(BIS)에서 같은 차량의 시간이
+ * 오면 resolveArrival은 TAGO를 보지 않는다. 그럴 때 TAGO를 기다리면 화면만
+ * 늦어지므로, 호출부가 이 함수로 먼저 가려 기다리지 않는다.
+ * resolveArrival의 분기와 같은 순서로 따라가야 한다. 바꾸면 둘을 함께 고친다.
+ */
+export function tagoNeeded(gps: NearestBusResult | null, bis: BisArrival[] | null): boolean {
+  if (gps?.hasLiveData) {
+    if (!gps.bus) return false; // 보이는 버스가 모두 지나감
+    const key = vehicleKey(gps.bus.vehicleNo);
+    const sameBus = key ? bis?.find((b) => vehicleKey(b.vehicleNo) === key) : undefined;
+    return !(sameBus && isArrivalTimePlausible(sameBus.minutes, gps.bus.stopsAway));
+  }
+  if ((bis?.length ?? 0) > 0) return false;
+  if (gps?.liveDataMiss === "empty" && bis) return false;
+  return true;
+}
+
+/**
  * 한 노선의 도착 정보를 정한다. 홈과 정류장 화면이 함께 써서, 같은 버스가
  * 화면마다 다른 시간으로 보이지 않게 한다.
  *
