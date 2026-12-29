@@ -136,9 +136,11 @@ export async function resolveDirections(route: Route): Promise<RouteDirection[]>
  * 확인한 위치처럼 읽혀, 막 출발한 버스가 "출발 전"으로 보일 수 있다
  * (findNearestApproachingBus의 originConfirmed 참고).
  */
-async function fromBisPositions(positions: BisBusPosition[], route: Route): Promise<BusLocation[]> {
-  if (positions.length === 0) return [];
-  const stops = await fetchStopsForRoute(route).catch(() => []);
+function fromBisPositions(
+  positions: BisBusPosition[],
+  stops: Awaited<ReturnType<typeof fetchStopsForRoute>>,
+  route: Route,
+): BusLocation[] {
   return positions.map((bus) => {
     const stop = stops.find((s) => s.order === bus.nodeOrder);
     return {
@@ -189,9 +191,14 @@ export async function fetchBusLocations(route: Route): Promise<BusLocation[]> {
   });
 
   const request = (async (): Promise<BusLocation[]> => {
-    const positions = await fetchBisBusPositions(brtStdid);
+    // 위치와 정류장 목록을 함께 받는다. 위치를 받은 뒤에 이어서 받으면 두 번 기다린다.
+    // 정류장 목록은 폰에 저장돼 있으면 바로 오고, 실패해도 위치 조회는 이어간다.
+    const [positions, stops] = await Promise.all([
+      fetchBisBusPositions(brtStdid),
+      fetchStopsForRoute(route).catch(() => []),
+    ]);
     if (positions) {
-      const locations = await fromBisPositions(positions, route);
+      const locations = fromBisPositions(positions, stops, route);
       locationCache.set(cacheKey, { locations, expiresAt: Date.now() + LOCATION_CACHE_TTL_MS });
       return locations;
     }

@@ -138,6 +138,21 @@ describe("버스 위치를 받는 곳", () => {
     expect(getBusLocationsByRoute).not.toHaveBeenCalled();
   });
 
+  it("위치를 받는 동안 정류장 목록도 함께 받는다 (이어서 받으면 두 번 기다린다)", async () => {
+    let releasePositions: (value: unknown) => void = () => {};
+    fetchBisBusPositions.mockReturnValue(
+      new Promise((resolve) => {
+        releasePositions = resolve;
+      }),
+    );
+    const request = fetchBusLocations(makeRoute());
+    await Promise.resolve();
+    // 위치가 아직 안 왔는데 정류장 목록 조회는 이미 시작돼 있어야 한다.
+    expect(fetchStopsForRoute).toHaveBeenCalledTimes(1);
+    releasePositions([position("2086", 3)]);
+    expect((await request)[0]).toMatchObject({ nodeId: "S3", nodeName: "평화동사거리" });
+  });
+
   it("교통정보센터가 '버스 없음'이라고 답하면 그대로 믿는다", async () => {
     fetchBisBusPositions.mockResolvedValue([]);
     expect(await fetchBusLocations(makeRoute())).toEqual([]);

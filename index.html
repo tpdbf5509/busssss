@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="ko">
   <head>
+    <!-- 데이터 서버에 미리 연결해 둔다. 첫 조회가 연결을 맺느라 기다리는 시간을 줄인다.
+         주소는 빌드할 때 VITE_SUPABASE_URL로 채워진다. 도착·위치 조회는 모두 fetch(CORS)라 crossorigin이 필요하다. -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />
 

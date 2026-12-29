@@ -5,6 +5,12 @@ import {
   type RawRouteField,
 } from "@/api/jeonju";
 import type { Route, BusStop } from "@/types/route";
+import {
+  readStoredRoutes,
+  readStoredStops,
+  writeStoredRoutes,
+  writeStoredStops,
+} from "@/lib/staticCache";
 
 function formatTime(raw?: string): string {
   if (!raw) return "-";
@@ -152,10 +158,39 @@ function mapToBusStop(raw: RawRouteField, index: number): BusStop {
 }
 
 // Supabase를 정적 노선 데이터의 단일 소스로 사용합니다.
-// 브라우저 localStorage에 별도의 노선 목록을 저장하지 않아 DB 변경이 즉시 반영됩니다.
+// 예전에는 폰에 저장하지 않아 DB 변경이 바로 반영됐지만, 앱을 열 때마다 노선 454개를
+// 받고 나서야 홈이 도착 조회를 시작해 느렸다(2026-12-28 속도 조사). 이제 노선 목록과
+// 노선별 정류장 목록은 폰에 하루(lib/staticCache) 저장한다. 노선 데이터가 DB에서
+// 바뀌어도 최대 하루 늦게 반영된다. 도착·위치 같은 실시간 값은 저장하지 않는다.
 let routesCache: Route[] | null = null;
 let routesPromise: Promise<Route[]> | null = null;
 const stopsCache = new Map<string, BusStop[]>();
+/** 같은 노선의 정류장 목록을 동시에 두 번 받지 않게 한다(버스 위치와 도착 조회가 함께 부른다). */
+const stopsInFlight = new Map<string, Promise<BusStop[]>>();
+
+function isStoredRoute(item: unknown): item is Route {
+  const r = item as Partial<Record<keyof Route, unknown>> | null;
+  return (
+    !!r &&
+    typeof r === "object" &&
+    typeof r.id === "string" &&
+    r.id !== "" &&
+    typeof r.number === "string" &&
+    typeof r.start === "string" &&
+    typeof r.end === "string"
+  );
+}
+
+function isStoredStop(item: unknown): item is BusStop {
+  const s = item as Partial<Record<keyof BusStop, unknown>> | null;
+  return (
+    !!s &&
+    typeof s === "object" &&
+    typeof s.id === "string" &&
+    typeof s.name === "string" &&
+    typeof s.order === "number"
+  );
+}
 /** 정류장 → 지나는 노선 ID. 정류장 화면이 20초마다 갱신해도 DB는 한 번만 읽는다. */
 const routeIdsByStopCache = new Map<string, string[]>();
 
@@ -163,12 +198,20 @@ export async function fetchAllRoutes(): Promise<Route[]> {
   if (routesCache) return routesCache;
 
   if (!routesPromise) {
+    const stored = readStoredRoutes(isStoredRoute);
+    if (stored) {
+      routesCache = stored;
+      console.log(`[DB] 폰에 저장된 노선 ${stored.length}개 사용`);
+      return stored;
+    }
+
     routesPromise = fetchRoutesRaw()
       .then((raw) => {
         const routes = raw
           .filter((r) => firstValue(r, ["brtStdid", "brt_stdid", "brtStdId"]))
           .map(mapToRoute);
         routesCache = routes;
+        writeStoredRoutes(routes);
         console.log(`[DB] Supabase에서 노선 ${routes.length}개 로드`);
         return routes;
       })
@@ -265,21 +308,39 @@ export async function fetchStopsForRoute(
   const cached = stopsCache.get(cacheKey);
   if (cached) return cached;
 
-  const raw = await fetchStopsRaw(routeId);
-  const stops = raw
-    .map((s, index) => mapToBusStop(s, index))
-    .filter((s) => s.name || s.id)
-    .sort((a, b) => a.order - b.order);
-
-  if (stops.length > 0) {
-    stopsCache.set(cacheKey, stops);
+  const stored = readStoredStops(cacheKey, isStoredStop);
+  if (stored) {
+    stopsCache.set(cacheKey, stored);
+    return stored;
   }
-  return stops;
+
+  const running = stopsInFlight.get(cacheKey);
+  if (running) return running;
+
+  const request = fetchStopsRaw(routeId)
+    .then((raw) => {
+      const stops = raw
+        .map((s, index) => mapToBusStop(s, index))
+        .filter((s) => s.name || s.id)
+        .sort((a, b) => a.order - b.order);
+
+      if (stops.length > 0) {
+        stopsCache.set(cacheKey, stops);
+        writeStoredStops(cacheKey, stops);
+      }
+      return stops;
+    })
+    .finally(() => {
+      stopsInFlight.delete(cacheKey);
+    });
+  stopsInFlight.set(cacheKey, request);
+  return request;
 }
 
 export function clearRouteCache() {
   routesCache = null;
   routesPromise = null;
   stopsCache.clear();
+  stopsInFlight.clear();
   console.log("[DB] 메모리 노선 캐시 삭제됨");
 }
