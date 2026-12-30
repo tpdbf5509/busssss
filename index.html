@@ -15,23 +15,27 @@
     />
 
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <!-- 상태바 방식: black-translucent(앱을 상태바 밑까지 그림). 2026-12-24에 default에서
-         다시 바꿨다(사용자 결정, 시험). 이유: default에서는 웹 화면이 상태바 줄 아래에서
-         시작해 앱이 그 줄을 그릴 수 없다. 줄 색은 theme-color로만 칠해지고, 서랍·시트를
-         열어도 어두운 배경이 줄을 덮지 못해 맨 위가 밝은 띠로 남았다. 줄 색을 바로 바꾸는
-         시도(lib/statusBarTint.ts)도 홈 화면 앱에서는 반영되지 않았다(실기기 캡처).
-         black-translucent는 앱이 화면 맨 위부터 그려져 배경이 줄까지 덮는다. 머리글은
-         pt-safe-0(위 안전영역)이 상태바 높이만큼 비워 준다.
-         위험(되돌리는 기준): 예전(2026-09, PR #23)에 이 방식에서 iOS 26 홈 화면 앱이 세로
-         길이를 상태바 높이만큼 짧게 잡아(844pt 화면에서 797pt) 모자란 47pt가 화면 맨 아래에
-         앱이 그릴 수 없는 흰 띠로 남았고 하단 탭도 그만큼 떠 있었다. 다시 생기면 default로
-         되돌린다. iOS는 이 값을 홈 화면에 추가할 때 읽는다 — 홈 화면 앱을 다시 추가해야
-         반영된다. -->
+    <!-- 상태바 방식: black-translucent(앱을 상태바 밑까지 그림). default로 바꾸지 않는다.
+         default에서는 웹 화면이 상태바 줄 아래에서 시작해 앱이 그 줄을 그릴 수 없고, 서랍·시트를
+         열면 맨 위가 밝은 띠로 남는다(실기기 캡처). black-translucent는 서랍 배경이 줄까지 덮고,
+         머리글은 pt-safe-0(위 안전영역)이 상태바 높이만큼 비워 준다.
+         대신 iOS는 이 방식의 홈 화면 앱을 상태바 높이만큼 짧게(844pt 화면에서 797pt) 띄워,
+         페이지 높이가 100%면 모자란 47pt가 맨 아래 흰 띠로 남는다. 바로 아래 스크립트의
+         ios-standalone과 index.css의 100vh가 이 띠를 없앤다. 셋은 한 묶음이다.
+         iOS는 이 값을 홈 화면에 추가할 때 읽는다. 바꾸면 홈 화면 앱을 다시 추가해야 한다. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- 홈 화면 앱이면 화면을 처음 그리기 전에 표시를 붙인다. index.css가 이 표시를 보고 페이지
+         높이를 100vh로 잡고, iOS는 처음부터 100vh인 페이지를 보면 앱을 화면 끝까지 늘린다.
+         main.tsx는 CSS보다 늦게 돌아서 여기서 붙인다. display-mode로는 가리지 않는다. 이 상태바
+         방식에서는 display-mode가 standalone이 아니라 fullscreen으로 잡힌다는 측정이 있고,
+         실기기에서도 standalone과 맞지 않은 적이 있다. -->
+    <script>
+      if (window.navigator.standalone === true) document.documentElement.classList.add('ios-standalone');
+    </script>
     <meta name="apple-mobile-web-app-title" content="BUS STOP" />
 
-    <!-- 앱 테마 색상. 홈 화면 앱에서는 상태바 줄의 바탕색이 된다(위 default).
-         머리글 바탕(canvas)과 같은 값이라 상태바와 머리글이 한 면으로 이어져 보인다.
+    <!-- 앱 테마 색상. Safari 탭에서 주소창 색으로 쓰인다. 홈 화면 앱은
+         앱이 상태바 줄까지 직접 그리므로(위 black-translucent) 이 값이 보이지 않는다.
          manifest.json의 theme_color(첫 실행 화면용)는 그대로 둔다.
          meta는 media 조건 없이 하나만 둔다. 7단계에서 이 값을 라이트·다크 두 개
          (prefers-color-scheme)로 나눈 뒤, 홈 화면 앱 상태바 줄이 연회색이 아니라 순수
