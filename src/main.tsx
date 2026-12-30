@@ -12,7 +12,8 @@ import { applyAppearance, loadSettings, watchSystemTheme } from '@/lib/appSettin
 // 여백(pb-nav-safe, pb-nav-clear)이 이걸 보고 홈 화면 앱 값을 쓴다.
 // display-mode 미디어 쿼리만으로는 실기기에서 홈 화면 앱인데도 브라우저 값(8px)이
 // 잡힌 적이 있다(4단계 캡처). navigator.standalone은 iOS 홈 화면 앱에서만 true다.
-// 첫 화면을 그리기 전에 붙여 탭이 자리를 옮기며 깜빡이지 않게 한다.
+// 첫 화면을 그리기 전에 붙여 탭이 자리를 옮기며 깜빡이지 않게 한다. 홈 화면 앱은 index.html의
+// 스크립트가 더 일찍 붙인다(화면 맨 아래 흰 띠를 없애는 100vh가 처음 그릴 때부터 필요하다).
 // 휴대폰 앱(Capacitor)도 브라우저 툴바 없이 화면 끝까지 그려 같은 여백이 필요한데,
 // 그 안에서는 navigator.standalone이 켜지지 않아 따로 가린다.
 if (
