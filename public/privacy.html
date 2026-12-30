@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BUS STOP 개인정보 처리방침</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        max-width: 640px;
+        font: 16px/1.7 -apple-system, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+        letter-spacing: -0.01em;
+        color: #1b1f24;
+        background: #f7f8fa;
+      }
+      h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 8px; letter-spacing: -0.02em; }
+      h2 { font-size: 1.0625rem; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid #dfe3e8; }
+      p, li { margin: 0 0 8px; }
+      ul { padding-left: 20px; margin: 0 0 8px; }
+      .meta { color: #5b6470; font-size: 0.875rem; }
+      a { color: #2f5fb3; }
+      @media (prefers-color-scheme: dark) {
+        body { color: #ececec; background: #121212; }
+        h2 { border-top-color: #333; }
+        .meta { color: #a0a7b0; }
+        a { color: #8fb0ea; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>BUS STOP 개인정보 처리방침</h1>
+    <p class="meta">시행일 2026년 12월 31일 · 전주시 버스 앱 BUS STOP</p>
+
+    <p>BUS STOP은 회원가입이 없고, 이름·전화번호·이메일 같은 개인정보를 받지 않습니다. 아래는 앱이 어떤 정보를 어디에 쓰는지 정리한 내용입니다.</p>
+
+    <h2>1. 기기 안에만 저장하는 정보</h2>
+    <ul>
+      <li>즐겨찾기, 하차 알림 설정, 최근 본 노선, 알림 기록, 화면 설정(큰 글씨·다크 모드 등)</li>
+      <li>이 정보는 사용자의 휴대폰 안에만 저장됩니다. 서버로 올라가지 않으며, 앱을 지우면 함께 사라집니다.</li>
+    </ul>
+
+    <h2>2. 위치 정보</h2>
+    <ul>
+      <li>길찾기에서 "현재 위치에서 출발"을 누를 때만 위치 권한을 요청합니다. 누른 순간의 위치를 한 번만 받습니다.</li>
+      <li>근처 정류장을 찾기 위해 현재 위치 주변의 범위(좌표 범위)를 정류장 데이터 서버에 보냅니다. 이때 사용자를 알아볼 수 있는 정보는 함께 보내지 않으며, 앱이 위치를 따로 저장하거나 기록하지 않습니다.</li>
+      <li>위치 권한을 허용하지 않아도 정류장 이름으로 검색하는 기능은 모두 쓸 수 있습니다.</li>
+    </ul>
+
+    <h2>3. 알림과 진동</h2>
+    <ul>
+      <li>하차 알림이 울릴 때 쓰는 알림 권한을 요청합니다. 알림은 기기 안에서 만들어지며 외부 서버를 거치지 않습니다.</li>
+      <li>하차 알림은 앱이 열려 있는 동안에만 동작합니다.</li>
+    </ul>
+
+    <h2>4. 외부 서비스</h2>
+    <ul>
+      <li>노선·정류장·도착 정보를 받기 위해 앱이 데이터 서버(Supabase)를 거쳐 공공데이터(국토교통부 TAGO, 전주시 버스정보)를 불러옵니다.</li>
+      <li>서버를 쓰는 동안 접속 기록(IP 주소, 요청 시각)이 서버 운영 과정에서 남을 수 있습니다. 앱은 이를 사용자 식별이나 광고에 쓰지 않습니다.</li>
+      <li>길찾기 지도는 OpenStreetMap 지도 타일을 불러옵니다. 이때 지도 타일 서버에 접속 정보가 전달될 수 있습니다.</li>
+    </ul>
+
+    <h2>5. 하지 않는 일</h2>
+    <ul>
+      <li>광고를 넣지 않고, 사용자를 추적하지 않으며, 정보를 제3자에게 팔거나 넘기지 않습니다.</li>
+      <li>분석 도구를 넣지 않았습니다.</li>
+    </ul>
+
+    <h2>6. 어린이</h2>
+    <p>BUS STOP은 나이와 상관없이 쓸 수 있지만 어린이의 개인정보를 따로 모으지 않습니다.</p>
+
+    <h2>7. 처리방침이 바뀔 때</h2>
+    <p>내용이 바뀌면 이 페이지의 시행일과 함께 고쳐서 알립니다.</p>
+
+    <h2>8. 문의</h2>
+    <p>
+      문의나 의견은 <a href="https://github.com/tpdbf5509/busssss/issues">GitHub 이슈</a>로 남겨 주세요.
+    </p>
+  </body>
+</html>
