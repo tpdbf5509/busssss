@@ -563,7 +563,7 @@ export function HomeScreen({
                         {isStation ? (
                           <StationBadge />
                         ) : (
-                          <RouteBadge number={badgeNumber} isMain={isMain} />
+                          <RouteBadge number={badgeNumber} isMain={isMain} solid />
                         )}
 
                         <span className="flex-1 min-w-0">
