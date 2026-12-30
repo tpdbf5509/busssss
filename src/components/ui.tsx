@@ -163,6 +163,9 @@ export function ReliabilityTag({
  * 파랑이 되풀이돼 정작 곧 오는 버스가 눈에 띄지 않았고, 본선과 분선은 색으로만
  * 구분됐다. 바탕을 연한 색으로 낮추고, 분선이면 번호 아래에 "분선"을 적는다.
  *
+ * solid는 버스 검색 결과와 같은 모양(진한 면 + 흰 번호, "분선" 글자 없음)이다. 홈
+ * 즐겨찾기 줄만 쓴다(사용자 요청). 폭은 그대로라 정류장 배지와 이름 시작점이 맞는다.
+ *
  * 번호는 자르지 않는다. 네 자리 번호까지 같은 폭(3.5rem)이고, 더 길면 배지가
  * 옆으로 늘어난다(예전 홈 배지는 1002번이 "1…"로 잘렸다).
  */
@@ -170,17 +173,23 @@ export function RouteBadge({
   number,
   isMain,
   size = "md",
+  solid = false,
 }: {
   number: string;
   isMain: boolean;
+  solid?: boolean;
   /** md 높이 36px(목록 행), lg 높이 56px(정류장 도착 카드) */
   size?: "md" | "lg";
 }) {
   return (
     <span
-      className={`min-w-14 px-2 rounded-tile flex flex-col items-center justify-center shrink-0 text-ink ${
+      className={`min-w-14 px-2 rounded-tile flex flex-col items-center justify-center shrink-0 ${
         size === "lg" ? "h-14" : "h-9"
-      } ${isMain ? "bg-route-main-soft" : "bg-route-branch-soft"}`}
+      } ${
+        solid
+          ? `text-white ${isMain ? "bg-route-main" : "bg-route-branch"}`
+          : `text-ink ${isMain ? "bg-route-main-soft" : "bg-route-branch-soft"}`
+      }`}
     >
       <span className="text-body-strong font-bold leading-tight tabular-nums whitespace-nowrap">
         {number}
@@ -188,7 +197,7 @@ export function RouteBadge({
       {isMain ? (
         <span className="sr-only">본선</span>
       ) : (
-        <span className="text-micro leading-none">분선</span>
+        <span className={solid ? "sr-only" : "text-micro leading-none"}>분선</span>
       )}
     </span>
   );
